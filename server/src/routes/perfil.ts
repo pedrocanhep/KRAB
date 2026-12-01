@@ -11,7 +11,8 @@ export async function perfilRoutes(app: FastifyInstance) {
   app.get('/perfil', async (req, reply) => {
     const { data, error } = await req.db.from('perfil').select('*').maybeSingle()
     if (error) return responderErroDb(reply, error)
-    return data ?? { nome: null }
+    // O e-mail vem do token já validado (Supabase Auth); não é gravado nem duplicado na tabela perfil.
+    return { ...(data ?? { nome: null }), email: req.userEmail }
   })
 
   // Cria o perfil na primeira vez e atualiza nas seguintes.

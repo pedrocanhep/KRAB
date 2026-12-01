@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { autenticar } from '../auth.ts'
 import { responderErroDb } from '../errors.ts'
-import { extratoSchema, relatorioSchema } from '../schemas/relatorio.ts'
+import { dashboardSchema, extratoSchema, relatorioSchema } from '../schemas/relatorio.ts'
 
 const relatorioPorCategoria =
   (tipo: 'receitas' | 'despesas') => async (req: FastifyRequest, reply: FastifyReply) => {
@@ -40,7 +40,20 @@ export async function relatoriosRoutes(app: FastifyInstance) {
   app.get('/relatorios/despesas', relatorioPorCategoria('despesas'))
 
   app.get('/dashboard', async (req, reply) => {
-    const { data, error } = await req.db.rpc('dashboard')
+    const { conta_id } = dashboardSchema.parse(req.query)
+
+    if (conta_id) {
+      // O RLS esconde contas de outros usuários: sem este teste viria um dashboard zerado em vez de 404.
+      const { data: conta, error: erroConta } = await req.db
+        .from('conta')
+        .select('id')
+        .eq('id', conta_id)
+        .maybeSingle()
+      if (erroConta) return responderErroDb(reply, erroConta)
+      if (!conta) return responderErroDb(reply, { message: 'conta_nao_encontrada' })
+    }
+
+    const { data, error } = await req.db.rpc('dashboard', { p_conta_id: conta_id ?? null })
     if (error) return responderErroDb(reply, error)
     return data
   })

@@ -41,3 +41,6 @@ export const relatorioSchema = z
     return { ...o, ate, de: o.de ?? somarDias(ate, -29) }
   })
   .refine((o) => o.de <= o.ate, msgIntervalo)
+
+// Dashboard: sem conta_id = consolidado de todas as contas ativas (comportamento anterior).
+export const dashboardSchema = z.object({ conta_id: z.string().uuid().optional() })

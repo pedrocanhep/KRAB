@@ -6,6 +6,7 @@ declare module 'fastify' {
   interface FastifyRequest {
     db: SupabaseClient
     userId: string
+    userEmail: string | null
   }
 }
 
@@ -24,4 +25,5 @@ export async function autenticar(req: FastifyRequest, reply: FastifyReply) {
 
   req.db = db
   req.userId = data.user.id
+  req.userEmail = data.user.email ?? null
 }

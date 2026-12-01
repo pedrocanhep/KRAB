@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { config } from '../config.ts'
+import { criarLimitador } from '../limitador.ts'
 
 const loginSchema = z
   .object({
@@ -11,9 +12,19 @@ const loginSchema = z
   })
   .strict()
 
+// Freio de tentativas por IP (o frontend já trata o 429). Em memória: reiniciar o servidor zera.
+const permitirLogin = criarLimitador(10, 15 * 60 * 1000)
+
 export async function authRoutes(app: FastifyInstance) {
   // O login é público; as demais rotas continuam com sua validação Bearer atual.
   app.post('/auth/login', async (req, reply) => {
+    if (!permitirLogin(req.ip)) {
+      reply.header('Cache-Control', 'no-store')
+      return reply.code(429).send({
+        erro: 'muitas_tentativas',
+        mensagem: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
+      })
+    }
     const credenciais = loginSchema.parse(req.body)
     // Um cliente por requisição evita compartilhar sessões entre usuários.
     // Não persistimos sessão nem iniciamos renovação automática no servidor.
@@ -35,5 +46,17 @@ export async function authRoutes(app: FastifyInstance) {
     }
     // O refresh token fornecido pelo Supabase não é repassado ao navegador.
     return { access_token: data.session.access_token, expires_at: data.session.expires_at }
+  })
+
+  // Login com Google: devolve a URL do Supabase para o frontend redirecionar o navegador.
+  // Sem code_challenge o Supabase usa o fluxo "implicit": ao voltar, o token vem no #fragmento de
+  // `${CORS_ORIGIN}/auth/callback` (access_token e expires_at). Essa URL precisa estar nas
+  // "Redirect URLs" do Supabase. O provider Google também precisa estar habilitado lá.
+  app.get('/auth/google', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const url = new URL('/auth/v1/authorize', config.supabaseUrl)
+    url.searchParams.set('provider', 'google')
+    url.searchParams.set('redirect_to', `${config.corsOrigin}/auth/callback`)
+    return { url: url.toString() }
   })
 }

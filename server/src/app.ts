@@ -13,16 +13,20 @@ import { relatoriosRoutes } from './routes/relatorios.ts'
 import { perfilRoutes } from './routes/perfil.ts'
 import { movimentacoesRoutes } from './routes/movimentacoes.ts'
 import { cadastroRoutes } from './routes/cadastro.ts'
+import { senhaRoutes } from './routes/senha.ts'
 
 
 
 export function buildApp() {
-  const app = Fastify({ logger: true })
+  // Atrás de proxy/host (Render, Railway, Nginx...) use TRUST_PROXY=true para req.ip ser o do cliente;
+  // senão os limitadores de tentativas enxergam todos como o mesmo IP.
+  const app = Fastify({ logger: true, trustProxy: process.env.TRUST_PROXY === 'true' })
 
   app.register(cors, { origin: config.corsOrigin })
   app.register(perfilRoutes)
   app.register(movimentacoesRoutes)
   app.register(cadastroRoutes)
+  app.register(senhaRoutes)
 
   app.get('/health', async () => ({ status: 'ok' }))
   app.register(authRoutes)
