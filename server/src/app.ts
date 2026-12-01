@@ -27,7 +27,8 @@ export function buildApp() {
   app.register(cors, {
     origin: config.corsOrigin,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Authorization', 'Content-Type'],
+    // alteração Pedro: CORS não permitia Idempotency-Key; agora permite cadastros financeiros entre origens distintas.
+    allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
   })
   app.register(perfilRoutes)
   app.register(cadastroRoutes)

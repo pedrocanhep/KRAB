@@ -16,6 +16,8 @@ const rotas = [
   ['GET', '/perfil', 'authorization'],
   ['HEAD', '/perfil', 'authorization'],
   ['POST', '/auth/login', 'content-type'],
+  ['POST', '/receitas', 'authorization,content-type,idempotency-key'],
+  ['POST', '/despesas', 'authorization,content-type,idempotency-key'],
   ['PUT', '/perfil', 'authorization,content-type'],
   ['PATCH', `/contas/${id}`, 'authorization,content-type'],
   ['DELETE', `/contas/${id}`, 'authorization'],
@@ -58,7 +60,7 @@ for (const [method, url, headers] of rotas) {
       listarCabecalho(resposta.headers['access-control-allow-headers'])
         .map((item) => item.toLowerCase())
         .sort(),
-      ['authorization', 'content-type'],
+      ['authorization', 'content-type', 'idempotency-key'],
     )
   })
 }
