@@ -3,40 +3,46 @@ import cors from '@fastify/cors'
 import { ZodError } from 'zod'
 import { config } from './config.ts'
 import { authRoutes } from './routes/auth.ts'
+import { totpRoutes } from './routes/totp.ts'
 import { atividadesRoutes } from './routes/atividades.ts'
 import { contasRoutes } from './routes/contas.ts'
 import { despesasRoutes } from './routes/despesas.ts'
 import { receitasRoutes } from './routes/receitas.ts'
-import { recorrenciasRoutes } from './routes/recorrencias.ts'
 import { resumoDesenvolvimentoRoutes } from './routes/resumo-desenvolvimento.ts'
 import { relatoriosRoutes } from './routes/relatorios.ts'
 import { perfilRoutes } from './routes/perfil.ts'
-import { movimentacoesRoutes } from './routes/movimentacoes.ts'
 import { cadastroRoutes } from './routes/cadastro.ts'
-import { senhaRoutes } from './routes/senha.ts'
-
-
 
 export function buildApp() {
   // Atrás de proxy/host (Render, Railway, Nginx...) use TRUST_PROXY=true para req.ip ser o do cliente;
   // senão os limitadores de tentativas enxergam todos como o mesmo IP.
   const app = Fastify({ logger: true, trustProxy: process.env.TRUST_PROXY === 'true' })
 
-  app.register(cors, { origin: config.corsOrigin })
+  // alteração Pedro: apenas algumas rotas de Auth impediam cache; todas as respostas da API usam no-store.
+  app.addHook('onRequest', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    reply.header('X-Content-Type-Options', 'nosniff')
+  })
+  // alteração Pedro: o preflight padrão omitia PUT, PATCH e DELETE, usados pelas rotas ativas.
+  app.register(cors, {
+    origin: config.corsOrigin,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Authorization', 'Content-Type'],
+  })
   app.register(perfilRoutes)
-  app.register(movimentacoesRoutes)
   app.register(cadastroRoutes)
-  app.register(senhaRoutes)
+  // alteração Pedro: as rotas de senha estavam registradas sem fluxo homologado; sua implementação fica inativa para a entrega.
 
   app.get('/health', async () => ({ status: 'ok' }))
   app.register(authRoutes)
+  // alteração Pedro: login sem segundo fator e rotas de recorrência e histórico estavam ativos; só o TOTP entra no escopo desta versão.
+  app.register(totpRoutes)
   app.register(receitasRoutes)
   app.register(despesasRoutes)
   app.register(contasRoutes)
   app.register(atividadesRoutes)
   app.register(relatoriosRoutes)
   app.register(resumoDesenvolvimentoRoutes)
-  app.register(recorrenciasRoutes)
 
   app.setErrorHandler((error, _req, reply) => {
     if (error instanceof ZodError) {
@@ -47,7 +53,9 @@ export function buildApp() {
     }
     const status = (error as { statusCode?: number }).statusCode ?? 500
     if (status < 500) {
-      return reply.code(status).send({ erro: 'requisicao_invalida', mensagem: (error as Error).message })
+      return reply
+        .code(status)
+        .send({ erro: 'requisicao_invalida', mensagem: (error as Error).message })
     }
     app.log.error(error)
     return reply.code(500).send({ erro: 'erro_interno', mensagem: 'Erro interno do servidor.' })

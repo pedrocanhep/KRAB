@@ -1,3 +1,4 @@
+-- alteração Pedro: o cenário usava sessão sem nível; os fluxos financeiros agora usam claims AAL2.
 -- Cenários de integração para PostgreSQL/Supabase de TESTE, após todas as migrations.
 -- Fixtures sintéticas; rollback ao final. Nunca executar em produção.
 -- alteração Pedro: não havia cenário integrado para as novas regras; agora fixtures sintéticas verificam as RPCs dentro de transação revertida.
@@ -27,7 +28,7 @@ declare
   saldo numeric; eventos bigint;
 begin
   insert into auth.users (id) values (u);
-  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   c := public.criar_conta('TESTE regras');
 
   -- alteração Pedro: não havia cobertura SQL do limite de recebimento; agora verifica hoje, passado, rejeição futura e preservação de saldo e ledger.

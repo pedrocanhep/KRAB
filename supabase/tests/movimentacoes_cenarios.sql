@@ -1,3 +1,4 @@
+-- alteração Pedro: o cenário usava sessão sem nível; os fluxos financeiros agora usam claims AAL2.
 -- Teste das movimentações direto no banco. Não deixa nada gravado: ao final levanta uma exceção
 -- de propósito, que desfaz TUDO.
 --   * Se passar:  aparece um "erro" começando com  OK: ...
@@ -9,7 +10,7 @@ declare
   c public.conta; r jsonb; j jsonb; d uuid; s numeric; n int;
 begin
   perform set_config('request.jwt.claims',
-                     json_build_object('sub', u, 'role', 'authenticated')::text, true);
+                     json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   -- Histórico esperado da conta de teste (saldo depois de cada evento):
   --  1) saldo inicial +500 -> 500   2) receita +1200 -> 1700   3) pagamento -200 -> 1500

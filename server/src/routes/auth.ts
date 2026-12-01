@@ -48,15 +48,5 @@ export async function authRoutes(app: FastifyInstance) {
     return { access_token: data.session.access_token, expires_at: data.session.expires_at }
   })
 
-  // Login com Google: devolve a URL do Supabase para o frontend redirecionar o navegador.
-  // Sem code_challenge o Supabase usa o fluxo "implicit": ao voltar, o token vem no #fragmento de
-  // `${CORS_ORIGIN}/auth/callback` (access_token e expires_at). Essa URL precisa estar nas
-  // "Redirect URLs" do Supabase. O provider Google também precisa estar habilitado lá.
-  app.get('/auth/google', async (_req, reply) => {
-    reply.header('Cache-Control', 'no-store')
-    const url = new URL('/auth/v1/authorize', config.supabaseUrl)
-    url.searchParams.set('provider', 'google')
-    url.searchParams.set('redirect_to', `${config.corsOrigin}/auth/callback`)
-    return { url: url.toString() }
-  })
+  // alteração Pedro: a rota iniciava OAuth implícito sem callback na aplicação; Google fica indisponível nesta entrega.
 }

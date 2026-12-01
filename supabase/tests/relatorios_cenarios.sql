@@ -1,3 +1,4 @@
+-- alteração Pedro: o cenário usava sessão sem nível; os fluxos financeiros agora usam claims AAL2.
 -- Teste de extrato, relatórios e dashboard direto no banco. Não deixa nada gravado:
 -- ao final levanta uma exceção de propósito, que desfaz TUDO.
 --   * Se passar:  aparece um "erro" começando com  OK: ...
@@ -12,7 +13,7 @@ declare
   saldo_antes numeric; contas_antes int; n int;
 begin
   perform set_config('request.jwt.claims',
-                     json_build_object('sub', u, 'role', 'authenticated')::text, true);
+                     json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   select coalesce(sum(saldo_disponivel), 0), count(*) into saldo_antes, contas_antes
     from public.conta where deleted_at is null;

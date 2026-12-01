@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { jwtTeste } from './sessao.fixture.ts'
 import { registerHooks } from 'node:module'
 import Fastify from 'fastify'
 
@@ -12,6 +13,7 @@ const estado = {
     error: null as null | { message: string; code: string },
   },
 }
+const tokenValido = jwtTeste('usuario-teste')
 const chave = '__krabTesteResumo'
 Object.assign(globalThis, { [chave]: estado })
 const hooks = registerHooks({
@@ -22,7 +24,7 @@ const hooks = registerHooks({
         shortCircuit: true,
         source: `export function clienteDoUsuario(token) {
           return {
-            auth: { async getUser() { return token === 'sessao-teste' ? {data:{user:{id:'usuario-teste'}},error:null} : {data:{user:null},error:{message:'invalid'}}; } },
+            auth: { async getUser() { return token === ${JSON.stringify(tokenValido)} ? {data:{user:{id:'usuario-teste'}},error:null} : {data:{user:null},error:{message:'invalid'}}; } },
             async rpc(nome) {
               if (nome !== 'resumo_desenvolvimento') throw new Error('RPC inesperada');
               globalThis.${chave}.consultas++;
@@ -54,7 +56,7 @@ test('rota provisória exige Bearer, retorna os totais e trata falha de leitura'
     const resposta = await app.inject({
       method: 'GET',
       url: '/resumo-desenvolvimento',
-      headers: { authorization: 'Bearer sessao-teste' },
+      headers: { authorization: `Bearer ${tokenValido}` },
     })
     assert.equal(resposta.statusCode, 200)
     assert.deepEqual(resposta.json(), { entradas: 1240, saidas: 760, saldo: 480 })
@@ -63,7 +65,7 @@ test('rota provisória exige Bearer, retorna os totais e trata falha de leitura'
     const falha = await app.inject({
       method: 'GET',
       url: '/resumo-desenvolvimento',
-      headers: { authorization: 'Bearer sessao-teste' },
+      headers: { authorization: `Bearer ${tokenValido}` },
     })
     assert.equal(falha.statusCode, 500)
     assert.equal(falha.json().erro, 'erro_interno')

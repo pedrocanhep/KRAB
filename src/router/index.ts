@@ -3,8 +3,6 @@ import { useAuthStore } from '../stores/auth'
 import LoginView from '../views/LoginView.vue'
 import CadastroView from '../views/CadastroView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
-import RecorrenciasView from '../views/RecorrenciasView.vue'
-import MovimentacoesView from '../views/MovimentacoesView.vue'
 import AtividadesView from '../views/AtividadesView.vue'
 import HomeView from '../views/HomeView.vue'
 import CadastrosView from '../views/CadastrosView.vue'
@@ -14,8 +12,6 @@ const router = createRouter({
 
   routes: [
     { path: '/cadastro', component: CadastroView, meta: { publica: true } },
-    { path: '/despesas-recorrentes', component: RecorrenciasView },
-    { path: '/movimentacoes', component: MovimentacoesView },
     { path: '/atividades', component: AtividadesView },
     { path: '/receitas', component: CadastrosView },
     { path: '/contas', component: CadastrosView },
@@ -45,6 +41,10 @@ const router = createRouter({
 // Executado após instalar o Pinia. A proteção local melhora a navegação;
 // as rotas do backend ainda validam cada requisição independentemente.
 router.beforeEach((to) => {
+  // A confirmação de e-mail pode voltar com um token no fragmento. O login continua manual.
+  if (to.path === '/login' && to.hash) {
+    return { path: to.path, query: to.query, replace: true }
+  }
   const publica = to.path === '/login' || to.path === '/cadastro'
   let autenticado = false
   try {

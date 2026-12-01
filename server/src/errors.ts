@@ -3,6 +3,8 @@ import type { FastifyReply } from 'fastify'
 type ErroDb = { message: string; code?: string }
 
 const MENSAGENS: Record<string, { status: number; mensagem: string }> = {
+  // alteração Pedro: exigência AAL2 do banco virava erro interno; preserva o bloqueio com HTTP 403.
+  aal2_necessario: { status: 403, mensagem: 'Confirme a verificação em duas etapas.' },
   nao_autenticado: { status: 401, mensagem: 'Não autenticado.' },
   conta_nao_encontrada: { status: 404, mensagem: 'Conta não encontrada.' },
   receita_nao_encontrada: { status: 404, mensagem: 'Receita não encontrada.' },
@@ -58,7 +60,8 @@ export function responderErroDb(reply: FastifyReply, error: ErroDb) {
       .send({ erro: 'dados_invalidos', mensagem: 'Algum valor viola as regras de validação.' })
   }
 
-  reply.log.error({ error }, 'erro inesperado do banco')
+  // alteração Pedro: o erro completo podia incluir valores de registros; o log mantém só o código.
+  reply.log.error({ code: error.code }, 'erro inesperado do banco')
   return reply
     .code(500)
     .send({ erro: 'erro_interno', mensagem: 'Não foi possível concluir a operação.' })

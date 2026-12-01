@@ -1,3 +1,4 @@
+-- alteração Pedro: o cenário usava sessão sem nível; os fluxos financeiros agora usam claims AAL2.
 
 do $$
 declare
@@ -6,7 +7,7 @@ declare
   d1 uuid; r jsonb; s numeric; n int; t text; ag text;
 begin
   perform set_config('request.jwt.claims',
-                     json_build_object('sub', u, 'role', 'authenticated')::text, true);
+                     json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
 c1 := public.criar_conta('TESTE Banco A', 'corrente', 500, '260', '1234', '567890', '1');
   assert c1.saldo_disponivel = 500, '1a: saldo inicial deveria ser 500';

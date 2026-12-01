@@ -1,5 +1,6 @@
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { jwtTeste } from './sessao.fixture.ts'
 
 process.env.SUPABASE_URL = 'http://supabase.teste'
 process.env.SUPABASE_ANON_KEY = 'chave-anon-de-teste'
@@ -7,7 +8,7 @@ const { buildApp } = await import('../src/app.ts')
 const app = buildApp()
 const fetchOriginal = globalThis.fetch
 const id = '3f2b8c1e-5d4a-4b7e-9c1a-2f6d8e0a1b3c'
-const headers = { authorization: 'Bearer token-teste' }
+const headers = { authorization: `Bearer ${jwtTeste(id)}` }
 let erroRpc = ''
 let chamadasRpc = 0
 

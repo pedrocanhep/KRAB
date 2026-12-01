@@ -1,3 +1,4 @@
+-- alteração Pedro: o cenário usava sessão sem nível; os fluxos financeiros agora usam claims AAL2.
 
 do $$
 declare
@@ -5,7 +6,7 @@ declare
   p public.perfil; n int; criado timestamptz;
 begin
   perform set_config('request.jwt.claims',
-                     json_build_object('sub', u, 'role', 'authenticated')::text, true);
+                     json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   -- 1) primeira vez: cria
   p := public.salvar_perfil('Larissa');

@@ -386,9 +386,6 @@ watch(
         <RouterLink to="/despesas"><span aria-hidden="true">↘</span> Despesas</RouterLink>
         <RouterLink to="/contas"><span aria-hidden="true">▣</span> Contas e caixas</RouterLink>
       </nav>
-      <RouterLink v-if="tipo === 'despesa'" class="secondary-access" to="/despesas-recorrentes"
-        >Despesas recorrentes →</RouterLink
-      >
       <section class="panel" :inert="ocupado && !editandoConta && !editandoMovimento">
         <h2>
           {{

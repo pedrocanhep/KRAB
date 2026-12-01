@@ -1,3 +1,4 @@
+-- alteração Pedro: o cenário usava sessão sem nível; os fluxos financeiros agora usam claims AAL2.
 -- Executar no SQL Editor após a migration, preferencialmente em projeto de teste.
 -- Fixtures sintéticas dentro de transação: ROLLBACK remove todos os dados ao final.
 -- Em caso de erro, execute ROLLBACK antes de repetir. Nenhum UID real é necessário.
@@ -19,7 +20,7 @@ insert into public.conta (id, user_id, nome, saldo_disponivel) values
 -- apenas definir o JWT mantendo a role postgres não comprovaria isolamento.
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object(
-  'sub', current_setting('krab.teste_usuario_a'), 'role', 'authenticated')::text, true);
+  'sub', current_setting('krab.teste_usuario_a'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
 do $$ begin
   assert public.resumo_desenvolvimento() = '{"entradas":0,"saidas":0,"saldo":0}'::jsonb, 'Conta com saldo inicial não deve entrar na soma';
   assert not has_function_privilege('anon', 'public.resumo_desenvolvimento()', 'execute'), 'Anon não pode executar';
@@ -45,7 +46,7 @@ do $$ begin
   assert (select count(*) from public.despesa where status = 'pendente' and deleted_at is null) = 1, 'Leitura não altera status';
 end $$;
 select set_config('request.jwt.claims', json_build_object(
-  'sub', current_setting('krab.teste_usuario_b'), 'role', 'authenticated')::text, true);
+  'sub', current_setting('krab.teste_usuario_b'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
 do $$ begin
   assert public.resumo_desenvolvimento() = '{"entradas":10,"saidas":20,"saldo":-10}'::jsonb, 'RLS isola o segundo usuário e permite saldo negativo';
 end $$;
@@ -58,7 +59,7 @@ select current_setting('krab.teste_usuario_a')::uuid, current_setting('krab.test
 from generate_series(1, 1001) n;
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object(
-  'sub', current_setting('krab.teste_usuario_a'), 'role', 'authenticated')::text, true);
+  'sub', current_setting('krab.teste_usuario_a'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
 do $$ begin
   assert public.resumo_desenvolvimento() = '{"entradas":1250.11,"saidas":760.10,"saldo":490.01}'::jsonb, 'Soma decimal exata sem paginação';
 end $$;

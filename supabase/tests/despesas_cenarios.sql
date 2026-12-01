@@ -1,3 +1,4 @@
+-- alteração Pedro: o cenário usava sessão sem nível; os fluxos financeiros agora usam claims AAL2.
 
 do $$
 declare
@@ -8,7 +9,7 @@ begin
   insert into public.conta (user_id, nome) values (u, 'TESTE-1') returning id into c1;
   insert into public.conta (user_id, nome) values (u, 'TESTE-2') returning id into c2;
   perform set_config('request.jwt.claims',
-                     json_build_object('sub', u, 'role', 'authenticated')::text, true);
+                     json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   r := public.criar_despesa(c1, 'Conta de água', 200, '2026-10-15', 'Contas');
   d1 := (r->'despesa'->>'id')::uuid;
