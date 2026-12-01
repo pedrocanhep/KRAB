@@ -1,3 +1,5 @@
+import { URL_API } from './api.ts'
+
 import { useAuthStore } from '../stores/auth'
 
 // As consultas e cadastros compartilham os erros da API. Traduzimos os nomes
@@ -58,7 +60,7 @@ export async function requisitar<T>(
   metodo?: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   headersAdicionais: Record<string, string> = {},
 ): Promise<T> {
-  const resposta = await fetch(`http://localhost:3333${caminho}`, {
+  const resposta = await fetch(`${URL_API}${caminho}`, {
     method: metodo ?? (payload === undefined ? 'GET' : 'POST'),
     headers: {
       ...headersAdicionais,

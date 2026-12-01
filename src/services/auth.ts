@@ -1,3 +1,5 @@
+import { URL_API } from './api.ts'
+
 interface SessaoLogin {
   access_token: string
   expires_at: number
@@ -9,7 +11,7 @@ export async function fazerLogin(
   password: string,
   signal?: AbortSignal,
 ): Promise<SessaoLogin> {
-  const resposta = await fetch('http://localhost:3333/auth/login', {
+  const resposta = await fetch(`${URL_API}/auth/login`, {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },

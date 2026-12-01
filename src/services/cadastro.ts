@@ -1,5 +1,4 @@
-// URL da API fixa. Mude para variável de ambiente antes do deploy se necessário.
-const API = 'http://localhost:3333'
+import { URL_API } from './api.ts'
 
 export interface DadosCadastro {
   nome: string
@@ -46,7 +45,7 @@ export async function cadastrarUsuario(
     throw new Error('A senha e a confirmação de senha não coincidem.')
   }
 
-  const resposta = await fetch(`${API}/auth/cadastro`, {
+  const resposta = await fetch(`${URL_API}/auth/cadastro`, {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
@@ -71,7 +70,7 @@ export async function cadastrarUsuario(
 
 // POST /auth/reenviar-confirmacao
 export async function reenviarConfirmacao(email: string, signal?: AbortSignal): Promise<string> {
-  const resposta = await fetch(`${API}/auth/reenviar-confirmacao`, {
+  const resposta = await fetch(`${URL_API}/auth/reenviar-confirmacao`, {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
