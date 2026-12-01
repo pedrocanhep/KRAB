@@ -7,7 +7,7 @@ import { mensagemErro } from '../../services/http'
 import { useAuthStore } from '../../stores/auth'
 import Icon from './DashboardIcon.vue'
 
-const props = defineProps<{ contaSelecionada: boolean; versao: number }>()
+const props = defineProps<{ contaId: string; versao: number }>()
 const auth = useAuthStore()
 const itens = ref<Atividade[]>([])
 const carregando = ref(false)
@@ -25,7 +25,7 @@ async function carregar() {
   erro.value = ''
   itens.value = []
   try {
-    const resultado = await obterAtividades(auth.obterToken())
+    const resultado = await obterAtividades(auth.obterToken(), props.contaId)
     if (atual !== leitura) return
     itens.value = resultado.itens
     await nextTick()
@@ -36,7 +36,7 @@ async function carregar() {
     if (atual === leitura) carregando.value = false
   }
 }
-watch(() => props.versao, carregar, { immediate: true })
+watch(() => [props.contaId, props.versao], carregar, { immediate: true })
 </script>
 
 <template>
@@ -45,11 +45,10 @@ watch(() => props.versao, carregar, { immediate: true })
       <div>
         <h2>Atividades recentes</h2>
         <p>Últimas atividades registradas no sistema</p>
-        <p v-if="contaSelecionada" class="home-general-note">
-          Visão geral · todas as contas/caixas, sem filtro
-        </p>
       </div>
-      <span v-if="!carregando && !erro" class="badge">{{ itens.length }} atividades</span>
+      <span v-if="!carregando && !erro" class="badge"
+        >{{ itens.length }} {{ itens.length === 1 ? 'atividade' : 'atividades' }}</span
+      >
     </div>
     <p v-if="carregando" role="status" class="state-message">Carregando atividades…</p>
     <div v-else-if="erro" role="alert" class="state-message">

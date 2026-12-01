@@ -29,15 +29,14 @@ test('notificações aceitam os quatro tipos, limitam a pilha e podem ser fechad
   assert.equal(store.itens.length, 3)
 })
 
-test('erros e avisos permanecem até o usuário fechar', (t) => {
+test('erros e avisos respeitam os três segundos padrão', (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
   const store = criarStore()
-  const erro = store.adicionar({ tipo: 'erro', titulo: 'Erro', mensagem: 'Tente novamente.' })
-  const aviso = store.adicionar({ tipo: 'aviso', titulo: 'Aviso', mensagem: 'Confira os dados.' })
-  t.mock.timers.tick(60 * 60 * 1000)
+  store.adicionar({ tipo: 'erro', titulo: 'Erro', mensagem: 'Tente novamente.' })
+  store.adicionar({ tipo: 'aviso', titulo: 'Aviso', mensagem: 'Confira os dados.' })
+  t.mock.timers.tick(2999)
   assert.equal(store.itens.length, 2)
-  store.remover(erro)
-  store.remover(aviso)
+  t.mock.timers.tick(1)
   assert.equal(store.itens.length, 0)
 })
 
@@ -51,10 +50,12 @@ test('tempo de leitura pausa e retoma sem descartar antes do prazo restante', (t
     duracao: 1000,
   })
   t.mock.timers.tick(400)
-  store.pausar(id)
+  store.pausar(id, 'mouse')
+  store.pausar(id, 'foco')
+  store.retomar(id, 'mouse')
   t.mock.timers.tick(10000)
   assert.equal(store.itens.length, 1)
-  store.retomar(id)
+  store.retomar(id, 'foco')
   t.mock.timers.tick(599)
   assert.equal(store.itens.length, 1)
   t.mock.timers.tick(1)

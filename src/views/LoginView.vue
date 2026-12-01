@@ -141,6 +141,7 @@ onBeforeUnmount(() => {
     :titulo="sessaoInicial ? 'VERIFICAÇÃO EM DUAS ETAPAS' : 'ENTRAR'"
     descricao=""
     etapa="ACESSAR SUA CONTA"
+    split
   >
     <p v-if="erroTotp || erroLogin" class="form-error" role="alert">{{ erroTotp || erroLogin }}</p>
     <form v-if="sessaoInicial" class="auth-form" :aria-busy="entrando" @submit.prevent="etapaTotp">

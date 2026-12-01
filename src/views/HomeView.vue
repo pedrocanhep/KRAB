@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import logo from '../../midia/logo-krab-png.png'
+import logoClara from '../../midia/logo-completa-cor-principal.png'
+import { vTooltipInteracao } from '../components/dashboard/tooltip-interacao'
 import Icon from '../components/dashboard/DashboardIcon.vue'
 import RecentActivities from '../components/dashboard/RecentActivities.vue'
 import SideDrawer from '../components/dashboard/SideDrawer.vue'
@@ -13,8 +15,7 @@ import { obterDashboard, moeda, dataFinanceira, type Dashboard } from '../servic
 import { mensagemErro } from '../services/http'
 import { useAuthStore } from '../stores/auth'
 import { obterPerfil } from '../services/perfil'
-import { todasContas, obterConta, type Conta } from '../services/contas'
-import { obterRelatorio, type Relatorio } from '../services/relatorios'
+import { todasContas, type Conta } from '../services/contas'
 import { useNotificacoesStore } from '../stores/notificacoes'
 import '../assets/dashboard.css'
 import '../assets/home.css'
@@ -43,14 +44,6 @@ const contaSelecionada = computed(() => contas.value.find((conta) => conta.id ==
 const contextoQuery = computed<Record<string, string>>(() =>
   contaId.value ? { conta_home: contaId.value } : ({} as Record<string, string>),
 )
-const contexto = ref<{
-  saldo: number
-  receitas: Relatorio
-  despesas: Relatorio
-} | null>(null)
-const carregandoContexto = ref(false)
-const erroContexto = ref('')
-let sequenciaContexto = 0
 async function carregarContas() {
   carregandoContas.value = true
   erroContas.value = ''
@@ -62,50 +55,6 @@ async function carregarContas() {
     carregandoContas.value = false
   }
 }
-async function carregarContexto() {
-  const sequencia = ++sequenciaContexto
-  contexto.value = null
-  erroContexto.value = ''
-  carregandoContexto.value = Boolean(contaId.value)
-  if (!contaId.value) return
-  const id = contaId.value
-  try {
-    const token = auth.obterToken()
-    const filtro = new URLSearchParams({ conta_id: id })
-    // O backend define o período padrão de 30 dias e consolida todos os totais.
-    const [conta, receitas, despesas] = await Promise.all([
-      obterConta(id, token),
-      obterRelatorio('receitas', filtro, token),
-      obterRelatorio('despesas', filtro, token),
-    ])
-    if (sequencia === sequenciaContexto)
-      contexto.value = { saldo: conta.saldo_disponivel, receitas, despesas }
-  } catch (falha) {
-    if (sequencia === sequenciaContexto) erroContexto.value = mensagemErro(falha)
-  } finally {
-    if (sequencia === sequenciaContexto) carregandoContexto.value = false
-  }
-}
-watch(contaId, carregarContexto, { immediate: true })
-const carregandoFinanceiro = computed(() =>
-  contaId.value ? carregandoContexto.value : carregandoResumo.value,
-)
-const erroFinanceiro = computed(() => (contaId.value ? erroContexto.value : erroResumo.value))
-const dadosFinanceiros = computed(() =>
-  contaId.value
-    ? contexto.value
-      ? {
-          saldo_total: contexto.value.saldo,
-          entradas_30d: contexto.value.receitas,
-          saidas_30d: contexto.value.despesas,
-        }
-      : null
-    : resumo.value,
-)
-function tentarFinanceiro() {
-  if (contaId.value) void carregarContexto()
-  else void carregarResumo()
-}
 function selecionarConta(event: Event) {
   void router.replace({
     query: { ...route.query, conta_home: (event.target as HTMLSelectElement).value || undefined },
@@ -114,12 +63,19 @@ function selecionarConta(event: Event) {
 const cadastro = ref<Cadastro | null>(null)
 const perfilAberto = ref(false)
 const nomeUsuario = ref('')
+let leituraNome = 0
 async function carregarNome() {
+  const leitura = ++leituraNome
   try {
-    nomeUsuario.value = (await obterPerfil(auth.obterToken())).nome ?? ''
+    const perfil = await obterPerfil(auth.obterToken())
+    if (leitura === leituraNome) nomeUsuario.value = perfil.nome ?? ''
   } catch {
-    nomeUsuario.value = ''
+    if (leitura === leituraNome) nomeUsuario.value = ''
   }
+}
+function atualizarNome(nome: string) {
+  leituraNome++
+  nomeUsuario.value = nome
 }
 const salvandoPerfil = ref(false)
 const formularioPerfil = ref<{ alterado: boolean } | null>(null)
@@ -131,7 +87,6 @@ function fecharPerfil() {
   )
     return
   perfilAberto.value = false
-  void carregarNome()
 }
 const tituloRelatorio = computed(() =>
   route.path === '/extrato'
@@ -198,19 +153,17 @@ const atalhos = [
 const resumo = ref<Dashboard | null>(null)
 const carregandoResumo = ref(true)
 const erroResumo = ref('')
-let atualizarNovamente = false
+let leituraResumo = 0
 async function carregarResumo() {
-  if (ocupandoLeitura) {
-    atualizarNovamente = true
-    return
-  }
-  ocupandoLeitura = true
+  const leitura = ++leituraResumo
+  resumo.value = null
   carregandoResumo.value = true
   erroResumo.value = ''
   try {
-    resumo.value = await obterDashboard(auth.obterToken())
+    const dados = await obterDashboard(auth.obterToken(), contaId.value)
+    if (leitura === leituraResumo) resumo.value = dados
   } catch (falha) {
-    resumo.value = null
+    if (leitura !== leituraResumo) return
     erroResumo.value = mensagemErro(falha)
     notificacoes.adicionar({
       tipo: 'erro',
@@ -219,24 +172,19 @@ async function carregarResumo() {
       grupo: 'home',
     })
   } finally {
-    ocupandoLeitura = false
-    carregandoResumo.value = false
-    if (atualizarNovamente) {
-      atualizarNovamente = false
-      void carregarResumo()
-    }
+    if (leitura === leituraResumo) carregandoResumo.value = false
   }
 }
-let ocupandoLeitura = false
+watch(contaId, carregarResumo, { immediate: true })
 function exibirTotal(campo: 'saldo' | 'entradas' | 'saidas'): string {
-  if (carregandoFinanceiro.value) return 'Carregando…'
-  if (!dadosFinanceiros.value) return 'Indisponível'
+  if (carregandoResumo.value) return 'Carregando…'
+  if (!resumo.value) return 'Indisponível'
   return moeda(
     campo === 'saldo'
-      ? dadosFinanceiros.value.saldo_total
+      ? resumo.value.saldo_total
       : campo === 'entradas'
-        ? dadosFinanceiros.value.entradas_30d.total
-        : dadosFinanceiros.value.saidas_30d.total,
+        ? resumo.value.entradas_30d.total
+        : resumo.value.saidas_30d.total,
   )
 }
 function sair() {
@@ -247,7 +195,6 @@ function sair() {
 function aposSalvarLancamento() {
   versaoMovimentos.value++
   void carregarContas()
-  void carregarContexto()
   notificacoes.adicionar({
     tipo: 'sucesso',
     titulo: 'Cadastro realizado',
@@ -270,7 +217,6 @@ function fecharDrawer() {
   void router.replace({ query: contextoQuery.value })
 }
 onMounted(() => {
-  void carregarResumo()
   void carregarNome()
   void carregarContas()
 })
@@ -280,9 +226,12 @@ onMounted(() => {
   <div class="dashboard-shell home-dashboard">
     <div :inert="drawerAberto">
       <header class="dashboard-header">
-        <img :src="logo" alt="KRAB — Keep Resources Always Balanced" />
+        <img
+          :src="tema.atual === 'light' ? logoClara : logo"
+          alt="KRAB — Keep Resources Always Balanced"
+        />
         <div class="header-tools">
-          <div class="header-control">
+          <div class="header-control" v-tooltip-interacao>
             <button
               type="button"
               class="header-action"
@@ -298,7 +247,7 @@ onMounted(() => {
             </button>
             <span id="tooltip-tema" class="header-tooltip" role="tooltip">{{ tema.acao }}</span>
           </div>
-          <div class="header-control">
+          <div class="header-control" v-tooltip-interacao>
             <button
               type="button"
               class="header-action"
@@ -312,7 +261,7 @@ onMounted(() => {
             </button>
             <span id="tooltip-config" class="header-tooltip" role="tooltip">Configurações</span>
           </div>
-          <div class="header-control">
+          <div class="header-control" v-tooltip-interacao>
             <button
               type="button"
               class="header-action"
@@ -355,6 +304,21 @@ onMounted(() => {
             </div>
           </section>
         </div>
+        <section
+          v-if="!carregandoContas && !erroContas && !contas.length"
+          class="account-empty account-empty-home"
+          aria-labelledby="primeira-conta"
+        >
+          <div>
+            <h2 id="primeira-conta">Cadastre sua primeira conta ou caixa</h2>
+            <p>
+              Para registrar receitas e despesas, você precisa cadastrar onde guarda seu dinheiro.
+            </p>
+          </div>
+          <RouterLink :to="{ path: '/', query: { ...contextoQuery, cadastro: 'banco' } }">
+            Cadastrar conta ou caixa
+          </RouterLink>
+        </section>
         <div class="home-context-row">
           <nav class="report-navigation home-navigation" aria-label="Consultas da Home">
             <RouterLink to="/receitas"><Icon name="entrada" />Receitas</RouterLink>
@@ -383,17 +347,10 @@ onMounted(() => {
           Visualizando:
           {{ contaId ? (contaSelecionada?.nome ?? 'conta selecionada') : 'todas as contas/caixas' }}
         </p>
-        <section
-          class="summary-grid"
-          aria-label="Resumo financeiro"
-          :aria-busy="carregandoFinanceiro"
-        >
+        <section class="summary-grid" aria-label="Resumo financeiro" :aria-busy="carregandoResumo">
           <article class="panel balance">
             <p class="muted">Saldo atual</p>
-            <div
-              class="balance-value"
-              :class="{ 'summary-feedback': carregandoFinanceiro || !dadosFinanceiros }"
-            >
+            <div class="balance-value" :class="{ 'summary-feedback': carregandoResumo || !resumo }">
               {{ exibirTotal('saldo') }}
             </div>
             <p class="muted">
@@ -409,16 +366,13 @@ onMounted(() => {
               <h3>Entradas</h3>
               <span class="icon-box solid"><Icon /></span>
             </div>
-            <strong :class="{ 'summary-feedback': carregandoFinanceiro || !dadosFinanceiros }">{{
+            <strong :class="{ 'summary-feedback': carregandoResumo || !resumo }">{{
               exibirTotal('entradas')
             }}</strong>
             <p>
-              {{
-                dadosFinanceiros && !carregandoFinanceiro
-                  ? dadosFinanceiros.entradas_30d.quantidade
-                  : '—'
-              }}
-              receitas nos últimos 30 dias
+              {{ resumo && !carregandoResumo ? resumo.entradas_30d.quantidade : '—' }}
+              {{ resumo?.entradas_30d.quantidade === 1 ? 'receita' : 'receitas' }} nos últimos 30
+              dias
             </p>
           </article>
           <article class="panel summary despesa">
@@ -426,22 +380,19 @@ onMounted(() => {
               <h3>Saídas</h3>
               <span class="icon-box solid"><Icon name="saida" /></span>
             </div>
-            <strong :class="{ 'summary-feedback': carregandoFinanceiro || !dadosFinanceiros }">{{
+            <strong :class="{ 'summary-feedback': carregandoResumo || !resumo }">{{
               exibirTotal('saidas')
             }}</strong>
             <p>
-              {{
-                dadosFinanceiros && !carregandoFinanceiro
-                  ? dadosFinanceiros.saidas_30d.quantidade
-                  : '—'
-              }}
-              despesas pagas nos últimos 30 dias
+              {{ resumo && !carregandoResumo ? resumo.saidas_30d.quantidade : '—' }}
+              {{ resumo?.saidas_30d.quantidade === 1 ? 'despesa paga' : 'despesas pagas' }} nos
+              últimos 30 dias
             </p>
           </article>
         </section>
-        <div v-if="erroFinanceiro" class="summary-error" role="alert">
-          <p>Não foi possível atualizar os totais. {{ erroFinanceiro }}</p>
-          <button v-if="auth.accessToken" class="retry" @click="tentarFinanceiro">
+        <div v-if="erroResumo" class="summary-error" role="alert">
+          <p>Não foi possível atualizar os totais. {{ erroResumo }}</p>
+          <button v-if="auth.accessToken" class="retry" @click="carregarResumo">
             Tentar novamente
           </button>
           <RouterLink v-else to="/login">Entrar novamente</RouterLink>
@@ -463,7 +414,6 @@ onMounted(() => {
             <div class="section-heading">
               <div>
                 <h2>Alertas importantes</h2>
-                <p v-if="contaId" class="home-general-note">Visão geral · todas as contas/caixas</p>
                 <p>Despesas vencidas ou com vencimento em até sete dias</p>
               </div>
             </div>
@@ -505,9 +455,6 @@ onMounted(() => {
             <div class="section-heading">
               <div>
                 <h2>Resumo rápido</h2>
-                <p v-if="contaId" class="home-general-note">
-                  Visão geral · todas as contas/caixas, sem filtro
-                </p>
                 <p>Visão geral do seu fluxo</p>
               </div>
             </div>
@@ -543,10 +490,14 @@ onMounted(() => {
                     carregandoResumo
                       ? 'Carregando…'
                       : resumo
-                        ? `${resumo.contas_ativas} contas`
+                        ? `${resumo.contas_ativas} ${resumo.contas_ativas === 1 ? 'conta' : 'contas'}`
                         : 'Indisponível'
                   }}
                 </dd>
+              </div>
+              <div v-if="resumo?.a_pagar">
+                <dt>Despesas a pagar</dt>
+                <dd class="negative">{{ moeda(resumo.a_pagar.total) }}</dd>
               </div>
               <div>
                 <dt>Próximo vencimento</dt>
@@ -566,7 +517,7 @@ onMounted(() => {
           </section>
           <RecentActivities
             v-if="preferencias.visualizacao.atividades"
-            :conta-selecionada="Boolean(contaId)"
+            :conta-id="contaId"
             :versao="versaoMovimentos"
           />
         </div>
@@ -676,7 +627,7 @@ onMounted(() => {
         v-else-if="perfilAberto"
         ref="formularioPerfil"
         @ocupado="salvandoPerfil = $event"
-        @salvo="carregarNome"
+        @salvo="atualizarNome"
         @sair="sair"
       />
       <RelatoriosView v-else-if="tituloRelatorio" :key="route.path" />

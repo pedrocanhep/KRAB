@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { obterPerfil, salvarPerfil, type Perfil } from '../../services/perfil'
+import { mensagemErro } from '../../services/http'
+import { vTooltipInteracao } from '../dashboard/tooltip-interacao'
 import { useAuthStore } from '../../stores/auth'
 
 import Icon from '../dashboard/DashboardIcon.vue'
@@ -20,7 +22,7 @@ function voltarPerfil() {
   privacidade.value = false
   void nextTick(() => botaoPrivacidade.value?.focus())
 }
-const emit = defineEmits<{ ocupado: [valor: boolean]; salvo: []; sair: [] }>()
+const emit = defineEmits<{ ocupado: [valor: boolean]; salvo: [nome: string]; sair: [] }>()
 const auth = useAuthStore()
 const perfil = ref<Perfil | null>(null)
 const nome = ref('')
@@ -81,10 +83,10 @@ async function salvar() {
       mensagem: 'Seu nome foi salvo.',
       grupo: 'perfil',
     })
-    emit('salvo')
+    emit('salvo', nome.value)
     void nextTick(() => botaoEditar.value?.focus())
-  } catch {
-    erroEdicao.value = mensagemSessaoOu('Não foi possível atualizar seu perfil. Tente novamente.')
+  } catch (falha) {
+    erroEdicao.value = mensagemSessaoOu(mensagemErro(falha))
     notificacoes.adicionar({
       tipo: 'erro',
       titulo: 'Não foi possível salvar',
@@ -142,9 +144,13 @@ onMounted(carregar)
             :disabled="!auth.accessToken"
             @click="editar"
           >
-            Editar perfil
+            {{ perfil.nome ? 'Editar perfil' : 'Informar meu nome' }}
           </button>
         </template>
+        <dl>
+          <dt>E-mail</dt>
+          <dd class="profile-name">{{ perfil.email ?? 'E-mail indisponível.' }}</dd>
+        </dl>
         <p v-if="erroEdicao" id="perfil-erro" class="form-error" role="alert">{{ erroEdicao }}</p>
         <p v-if="sucesso" class="form-success" role="status">{{ sucesso }}</p>
       </template>
@@ -174,7 +180,7 @@ onMounted(carregar)
     </div>
     <section v-if="privacidade" id="perfil-privacidade" class="privacy-copy">
       <div class="privacy-heading">
-        <div class="header-control">
+        <div class="header-control" v-tooltip-interacao>
           <button
             type="button"
             class="panel-secondary privacy-back"

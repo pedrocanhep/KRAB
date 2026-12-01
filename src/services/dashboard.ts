@@ -15,6 +15,7 @@ export interface Dashboard {
   entradas_30d: { total: number; quantidade: number }
   saidas_30d: { total: number; quantidade: number }
   mes: { receitas: number; despesas: number }
+  a_pagar: { total: number; quantidade: number }
   proximo_vencimento: { descricao: string; data_vencimento: string } | null
   alertas: {
     id: string
@@ -28,8 +29,9 @@ export interface Dashboard {
 
 // A função SQL unifica receitas e despesas pagas, aplica RLS, ordena por data
 // financeira decrescente e limita a oito. Não reordenamos por data de cadastro.
-export function obterDashboard(token: string): Promise<Dashboard> {
-  return requisitar<Dashboard>('/dashboard', token)
+export function obterDashboard(token: string, contaId = ''): Promise<Dashboard> {
+  const filtro = contaId ? `?${new URLSearchParams({ conta_id: contaId })}` : ''
+  return requisitar<Dashboard>(`/dashboard${filtro}`, token)
 }
 
 export const moeda = (valor: number) =>

@@ -2,6 +2,7 @@ import { requisitar } from './http'
 
 export interface Perfil {
   nome: string | null
+  email: string | null
 }
 
 export function obterPerfil(token: string): Promise<Perfil> {

@@ -226,7 +226,7 @@
   --text-d0ddd7: #d0ddd7;
   --text-d6e9df: #d6e9df;
   --text-d8fbe7: #d8fbe7;
-  --text-dcece2: #dcece2;
+  --text-dcece2: #dceada;
   --text-dcf3e5: #dcf3e5;
   --text-dcfff1: #dcfff1;
   --text-ddf4e5: #ddf4e5;
@@ -258,29 +258,45 @@
   --wash-ffffff12: #ffffff12;
 }
 
+:root {
+  --brand-mint: #8beac5;
+  --auth-art-base: #082c22;
+  --auth-art-shade: #05291fe8;
+  --auth-art-wash: #12433544;
+  --auth-art-border: #31594a;
+  --dashboard-header-bg: var(--surface-001813);
+  --dashboard-header-border: transparent;
+  --brand-logo-base: #103a2d;
+  --brand-mint-hover: #aaf4d8;
+  --brand-mint-border: #176046;
+}
 :root[data-theme='light'] {
+  --dashboard-header-bg: var(--brand-logo-base);
+  --auth-art-base: #0d382c;
+  --auth-art-shade: #104538ea;
+  --auth-art-wash: #38735736;
   --on-accent: #ffffff;
   color-scheme: light;
   --color-scheme: light;
-  --bg: #f4f8f6;
-  --surface: #ffffff;
-  --surface-soft: #eaf3ee;
-  --surface-hover: #dcece2;
-  --field: #fbfdfc;
+  --bg: #f7f5ed;
+  --surface: #fffdf7;
+  --surface-soft: #edf1e7;
+  --surface-hover: #dceada;
+  --field: #fffef9;
   --text: #16362a;
-  --muted: #496456;
-  --border: #bbcec2;
-  --border-strong: #718d7c;
+  --muted: #416050;
+  --border: #b8c8b9;
+  --border-strong: #6b8473;
   --focus: #18704b;
   --positive: #14633e;
   --danger: #a92e40;
   --info: #09617e;
   --warning: #795400;
   --purple: #694491;
-  --positive-soft: #dcefe3;
-  --danger-soft: #fbe8eb;
-  --info-soft: #e0f0f6;
-  --warning-soft: #f8efcf;
+  --positive-soft: #d6f2e4;
+  --danger-soft: #f9e7e8;
+  --info-soft: #e0eef4;
+  --warning-soft: #faf0ce;
   --purple-soft: #efe7fa;
   --action: #16724e;
   --action-hover: #10573b;
@@ -293,7 +309,7 @@
   --border-25392e: var(--border);
   --border-254034: var(--border);
   --border-254038: var(--border);
-  --border-28433e: var(--border);
+  --border-28433e: var(--border-strong);
   --border-285347: var(--border);
   --border-294238: var(--border);
   --border-295465: var(--border);
@@ -545,10 +561,6 @@ textarea::placeholder {
 }
 :root[data-theme='light'] .retry {
   color: var(--text);
-}
-:root[data-theme='light'] .auth-logo,
-:root[data-theme='light'] .dashboard-header img {
-  filter: brightness(0.3) saturate(0.8);
 }
 .theme-icon {
   animation: theme-arrive 0.2s ease-out;

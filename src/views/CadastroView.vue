@@ -42,6 +42,7 @@ const descricao = computed(() =>
         : 'Agora é só entrar e começar a organizar suas finanças.'
       : 'Dê o primeiro passo para organizar suas finanças com mais clareza.',
 )
+const erroFormulario = ref('')
 let erroId: number | undefined
 let controlador: AbortController | undefined
 let controladorReenvio: AbortController | undefined
@@ -50,6 +51,7 @@ let versao = 0
 function limparFeedback() {
   if (erroId !== undefined) notificacoes.remover(erroId)
   erroId = undefined
+  erroFormulario.value = ''
 }
 function validar(campo: keyof typeof erros) {
   if (campo === 'nome')
@@ -95,16 +97,15 @@ async function destacarErros(form: HTMLFormElement | undefined) {
   form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
 }
 function erroDaAcao(falha: unknown, tituloErro: string) {
+  erroFormulario.value =
+    falha instanceof Error && !(falha instanceof TypeError)
+      ? falha.message
+      : 'Não foi possível conectar ao sistema. Confira sua conexão e tente novamente.'
   erroId = notificacoes.adicionar({
     grupo: 'autenticacao',
     tipo: 'erro',
     titulo: tituloErro,
-    mensagem:
-      falha instanceof TypeError
-        ? 'Não foi possível conectar ao sistema. Confira sua conexão e tente novamente.'
-        : falha instanceof Error
-          ? falha.message
-          : 'Tente novamente em instantes.',
+    mensagem: erroFormulario.value,
   })
 }
 async function cadastrar() {
@@ -205,8 +206,9 @@ onBeforeUnmount(() => {
         ? 'CONFIRMAÇÃO DE CADASTRO'
         : 'CRIE SUA CONTA'
     "
-    :google="!somenteConfirmacao && !finalizado"
+    split
   >
+    <p v-if="erroFormulario" class="form-error" role="alert">{{ erroFormulario }}</p>
     <form
       v-if="!finalizado && !somenteConfirmacao"
       ref="formulario"

@@ -53,7 +53,8 @@ export async function relatoriosRoutes(app: FastifyInstance) {
       if (!conta) return responderErroDb(reply, { message: 'conta_nao_encontrada' })
     }
 
-    const { data, error } = await req.db.rpc('dashboard', { p_conta_id: conta_id ?? null })
+    // alteração Pedro: o consolidado enviava um parâmetro nulo da nova assinatura; os bancos com a assinatura anterior também aceitam a chamada sem argumentos.
+    const { data, error } = await req.db.rpc('dashboard', conta_id ? { p_conta_id: conta_id } : {})
     if (error) return responderErroDb(reply, error)
     return data
   })

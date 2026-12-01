@@ -1,19 +1,23 @@
 <script setup lang="ts">
+import { onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useNotificacoesStore } from '../../stores/notificacoes'
 const notificacoes = useNotificacoesStore()
-function retomar(event: Event, id: number) {
+function sairDoFoco(event: FocusEvent, id: number) {
   const elemento = event.currentTarget as HTMLElement
-  if (!elemento.matches(':hover, :focus-within')) notificacoes.retomar(id)
+  if (!(event.relatedTarget instanceof Node) || !elemento.contains(event.relatedTarget)) {
+    notificacoes.retomar(id, 'foco')
+  }
 }
+onBeforeUnmount(() => {
+  for (const { id } of notificacoes.itens) {
+    notificacoes.retomar(id, 'mouse')
+    notificacoes.retomar(id, 'foco')
+  }
+})
 </script>
 <template>
-  <section
-    class="toast-region"
-    aria-label="Notificações do sistema"
-    aria-live="polite"
-    aria-relevant="additions text"
-  >
+  <section class="toast-region" aria-label="Notificações do sistema">
     <TransitionGroup name="toast" tag="div" class="toast-stack">
       <article
         v-for="item in notificacoes.itens"
@@ -22,10 +26,10 @@ function retomar(event: Event, id: number) {
         :class="`toast-${item.tipo}`"
         :role="item.tipo === 'erro' ? 'alert' : 'status'"
         aria-atomic="true"
-        @mouseenter="notificacoes.pausar(item.id)"
-        @mouseleave="retomar($event, item.id)"
-        @focusin="notificacoes.pausar(item.id)"
-        @focusout="retomar($event, item.id)"
+        @mouseenter="notificacoes.pausar(item.id, 'mouse')"
+        @mouseleave="notificacoes.retomar(item.id, 'mouse')"
+        @focusin="notificacoes.pausar(item.id, 'foco')"
+        @focusout="sairDoFoco($event, item.id)"
       >
         <span class="toast-symbol" aria-hidden="true"
           ><svg
@@ -76,6 +80,15 @@ function retomar(event: Event, id: number) {
             <path d="m6 6 12 12M6 18 18 6" />
           </svg>
         </button>
+        <span
+          v-if="item.duracao > 0"
+          class="toast-progress"
+          :style="{
+            animationDuration: `${item.duracao}ms`,
+            animationPlayState: item.pausada ? 'paused' : 'running',
+          }"
+          aria-hidden="true"
+        ></span>
       </article>
     </TransitionGroup>
   </section>
@@ -94,11 +107,14 @@ function retomar(event: Event, id: number) {
     sans-serif;
 }
 .toast-stack {
+  position: relative;
   display: grid;
   gap: 12px;
 }
 .toast-item {
   --toast-accent: var(--positive-text-7dd9c0);
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -193,6 +209,7 @@ function retomar(event: Event, id: number) {
   outline: 2px solid var(--toast-accent);
   outline-offset: 3px;
 }
+.toast-move,
 .toast-enter-active,
 .toast-leave-active {
   transition:
@@ -203,6 +220,24 @@ function retomar(event: Event, id: number) {
 .toast-leave-to {
   opacity: 0;
   transform: translateX(18px);
+}
+.toast-leave-active {
+  position: absolute;
+  width: 100%;
+  pointer-events: none;
+}
+.toast-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--toast-accent);
+  transform-origin: left;
+  animation: tempo-restante linear both;
+}
+@keyframes tempo-restante {
+  to {
+    transform: scaleX(0);
+  }
 }
 @media (max-width: 480px) {
   .toast-region {
@@ -217,6 +252,10 @@ function retomar(event: Event, id: number) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .toast-progress {
+    animation-timing-function: steps(3);
+  }
+  .toast-move,
   .toast-enter-active,
   .toast-leave-active,
   .toast-close {

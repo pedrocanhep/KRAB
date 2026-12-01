@@ -33,31 +33,34 @@ export function ordenarAtividades(itens: Atividade[]): Atividade[] {
 
 // Lista temporária para validar front → backend → banco → leitura de volta.
 // Não representa extrato financeiro e pode ser refinada após esta fase.
-export async function listarAtividades(db: Pick<SupabaseClient, 'from'>) {
+export async function listarAtividades(db: Pick<SupabaseClient, 'from'>, contaId?: string) {
   // Mesmo padrão das outras rotas: req.db carrega o Bearer do usuário e a RLS
   // restringe a leitura. Não usamos cliente administrativo nem mudamos políticas.
   // O top 8 de cada tabela contém necessariamente o top 8 da união: não há
   // necessidade de percorrer páginas, nem de usar vencimento/recebimento/nome.
+  // alteração Pedro: consultava todos os cadastros; a conta selecionada restringe as três consultas antes do top 8.
+  const receitasQuery = db.from('receita').select('id, descricao, valor, created_at')
+  const despesasQuery = db.from('despesa').select('id, descricao, valor, status, created_at')
+  const contasQuery = db.from('conta').select('id, nome, created_at')
+  if (contaId) {
+    receitasQuery.eq('conta_id', contaId)
+    despesasQuery.eq('conta_id', contaId)
+    contasQuery.eq('id', contaId)
+  }
   const [receitas, despesas, contas] = await Promise.all([
-    db
-      .from('receita')
-      .select('id, descricao, valor, created_at')
+    receitasQuery
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(LIMITE_ATIVIDADES)
       .returns<Receita[]>(),
-    db
-      .from('despesa')
-      .select('id, descricao, valor, status, created_at')
+    despesasQuery
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(LIMITE_ATIVIDADES)
       .returns<Despesa[]>(),
-    db
-      .from('conta')
-      .select('id, nome, created_at')
+    contasQuery
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })

@@ -23,15 +23,29 @@
     border-color 0.18s,
     transform 0.18s;
 }
+:root[data-theme='light'] .home-dashboard .dashboard-header .header-action {
+  --surface-102b22: #1c493a;
+  --border-365448: #79af9a;
+  --text-d6e9df: var(--brand-mint);
+  --hover-204334: #275643;
+  --border-60947b: var(--brand-mint);
+  --hover-2d5141: #2e604b;
+  --focus-a7edcf: var(--brand-mint-hover);
+}
 
 .home-dashboard .header-tools svg {
   width: 22px;
   height: 22px;
 }
-.home-dashboard .header-tools button:hover,
-.panel-secondary:hover {
+.home-dashboard .header-control[data-tooltip-mouse]:not([data-tooltip-oculto]) .header-action {
   background: var(--hover-204334);
   border-color: var(--border-60947b);
+}
+@media (hover: hover) and (pointer: fine) {
+  .panel-secondary:hover {
+    background: var(--hover-204334);
+    border-color: var(--border-60947b);
+  }
 }
 .home-dashboard .header-tools button:active,
 .panel-secondary:active {
@@ -60,9 +74,16 @@
   z-index: 50;
   transition: opacity 0.15s;
 }
-.header-control:hover .header-tooltip,
-.header-control:focus-within .header-tooltip {
+.header-control[data-tooltip-mouse]:not([data-tooltip-oculto]) .header-tooltip,
+.header-control:not([data-tooltip-oculto]):has(> button:focus-visible) .header-tooltip {
   opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-dashboard .header-action,
+  .panel-secondary,
+  .header-tooltip {
+    transition: none;
+  }
 }
 .settings-content {
   padding-top: 12px;

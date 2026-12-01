@@ -13,8 +13,9 @@ interface ListaAtividades {
 
 // Nesta fase, a lista valida a integração front → backend → banco → leitura.
 // A ordenação vem da API; ela não altera o significado financeiro do dashboard.
-export function obterAtividades(token: string): Promise<ListaAtividades> {
-  return requisitar<ListaAtividades>('/atividades-recentes', token)
+export function obterAtividades(token: string, contaId = ''): Promise<ListaAtividades> {
+  const filtro = contaId ? `?${new URLSearchParams({ conta_id: contaId })}` : ''
+  return requisitar<ListaAtividades>(`/atividades-recentes${filtro}`, token)
 }
 
 export function dataCadastro(timestamp: string): string {

@@ -59,6 +59,14 @@ const contaOriginalExcluida = computed(() =>
 const contasDisponiveis = computed(() =>
   contas.value.filter((c) => !c.deleted_at || c.id === props.registro?.conta_id),
 )
+const formularioBloqueado = computed(
+  () =>
+    enviando.value ||
+    carregandoContas.value ||
+    Boolean(erroContas.value) ||
+    !contasDisponiveis.value.length ||
+    (contaOriginalExcluida.value && props.tipo === 'despesa'),
+)
 const tentativa = criarTentativaIdempotente()
 const bloquearConta = computed(() =>
   Boolean(
@@ -70,7 +78,7 @@ defineExpose({ alterado, enviando })
 
 // Cadastro e edição usam os mesmos campos e os contratos existentes da API.
 async function salvar() {
-  if (enviando.value) return
+  if (formularioBloqueado.value) return
   erro.value = ''
   sucesso.value = ''
   enviando.value = true
@@ -82,8 +90,6 @@ async function salvar() {
     }
     if (props.tipo === 'receita' && data.value > hojeSaoPaulo())
       throw new Error('A data de recebimento não pode ser futura.')
-    if (contaOriginalExcluida.value && props.tipo === 'despesa')
-      throw new Error('Restaure a conta antes de alterar o lançamento.')
     if (contaOriginalExcluida.value && props.registro && Number(decimal) !== props.registro.valor)
       throw new Error('Restaure a conta antes de alterar o valor da receita.')
     const token = auth.obterToken()
@@ -139,14 +145,17 @@ async function salvar() {
 <template>
   <form class="cadastro-form" @submit.prevent="salvar">
     <p v-if="carregandoContas" role="status">Carregando contas…</p>
-    <div v-else-if="erroContas" role="alert">
+    <div v-else-if="erroContas" class="form-error" role="alert">
       <p>{{ erroContas }}</p>
       <button type="button" class="retry" @click="carregarContas">Tentar novamente</button>
     </div>
-    <p v-else-if="!contasDisponiveis.length" class="form-hint">
-      Cadastre uma conta antes de registrar lançamentos.
-      <RouterLink :to="{ path: '/', query: { cadastro: 'banco' } }">Cadastrar conta</RouterLink>
-    </p>
+    <section v-else-if="!contasDisponiveis.length" class="account-empty">
+      <h3>Cadastre uma conta ou caixa</h3>
+      <p>Você precisa de uma conta ativa para registrar este lançamento.</p>
+      <RouterLink :to="{ path: '/', query: { cadastro: 'banco' } }"
+        >Cadastrar conta ou caixa</RouterLink
+      >
+    </section>
     <p v-if="contaOriginalExcluida" class="form-error">
       {{
         tipo === 'receita'
@@ -154,15 +163,7 @@ async function salvar() {
           : 'Restaure a conta em Contas e caixas antes de alterar este lançamento.'
       }}
     </p>
-    <fieldset
-      :disabled="
-        enviando ||
-        carregandoContas ||
-        Boolean(erroContas) ||
-        !contasDisponiveis.length ||
-        (contaOriginalExcluida && tipo === 'despesa')
-      "
-    >
+    <fieldset :disabled="formularioBloqueado">
       <label
         >Conta<select v-model="contaId" required :disabled="bloquearConta">
           <option
@@ -202,7 +203,7 @@ async function salvar() {
       <label
         >Categoria<input v-model="categoria" required maxlength="50" placeholder="Ex.: serviços"
       /></label>
-      <button class="submit-button" :disabled="enviando || !auth.accessToken">
+      <button class="submit-button" :disabled="formularioBloqueado || !auth.accessToken">
         {{ enviando ? 'Salvando…' : registro ? 'Salvar alterações' : `Cadastrar ${tipo}` }}
       </button>
     </fieldset>

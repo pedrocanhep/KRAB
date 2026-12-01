@@ -64,3 +64,56 @@
   background: var(--surface-10382a);
   color: var(--positive-text-a8f6bc);
 }
+
+.account-empty {
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 5px solid var(--brand-mint);
+  background: var(--surface-102b22);
+  color: var(--text);
+}
+.account-empty h2,
+.account-empty h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(17px, 2.2vw, 22px);
+}
+.account-empty p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.account-empty a,
+.dashboard-shell .account-empty a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  margin-top: 14px;
+  border: 1px solid var(--brand-mint-border);
+  border-radius: 10px;
+  background: var(--brand-mint);
+  color: var(--brand-logo-base);
+  font-weight: 700;
+  text-decoration: none;
+}
+.account-empty a:hover {
+  background: var(--brand-mint-hover);
+}
+.account-empty-home {
+  margin: 0 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-empty-home a {
+  margin: 0;
+}
+.cadastro-form fieldset:disabled :is(input, select, button) {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
