@@ -60,7 +60,12 @@ export async function totpRoutes(app: FastifyInstance) {
       friendlyName: `KRAB ${randomUUID().slice(0, 8)}`,
     })
     if (error) return responderErroTotp(reply, error)
-    return { fatores: [{ id: data.id }], qr_code: data.totp.qr_code }
+    // alteração Pedro: antes retornava apenas o QR Code; agora permite configurar o autenticador manualmente.
+    return {
+      fatores: [{ id: data.id }],
+      qr_code: data.totp.qr_code,
+      secret: data.totp.secret,
+    }
   })
 
   app.post('/auth/totp/verificar', async (req, reply) => {

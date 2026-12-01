@@ -28,13 +28,15 @@ test('etapa TOTP usa sessão inicial só para o Auth e preserva zero à esquerda
   const fetch = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer sessao-inicial')
     if (url.endsWith('/preparar')) {
-      return Response.json({ fatores: [{ id: 'fator' }], qr_code: 'data:image/svg+xml,fixture' })
+      return Response.json({ fatores: [{ id: 'fator' }], qr_code: 'data:image/svg+xml,fixture', secret: 'somente-teste' })
     }
     assert.ok(url.endsWith('/verificar'))
     assert.deepEqual(JSON.parse(String(init.body)), { fator_id: 'fator', codigo: '012345' })
     return Response.json({ mensagem: 'Código inválido ou expirado.' }, { status: 422 })
   })
-  assert.equal((await prepararTotp(sessao, signal)).fatores[0]?.id, 'fator')
+  const preparo = await prepararTotp(sessao, signal)
+  assert.equal(preparo.fatores[0]?.id, 'fator')
+  assert.equal(preparo.secret, 'somente-teste')
   await assert.rejects(verificarTotp(sessao, 'fator', '012345', signal), /Código inválido/)
   await assert.rejects(prepararTotp({ ...sessao, expires_at: 0 }, signal), SessaoInicialExpirada)
   assert.equal(fetch.mock.callCount(), 2)

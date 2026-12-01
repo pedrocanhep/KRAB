@@ -48,6 +48,7 @@ function lerSessao(valor: unknown): SessaoLogin {
 export interface PreparoTotp {
   fatores: { id: string; nome?: string }[]
   qr_code?: string
+  secret?: string
 }
 
 export class SessaoInicialExpirada extends Error {}

@@ -86,7 +86,7 @@ test('AAL1 cadastra TOTP, corrige código e só acessa finanças com AAL2', asyn
   assert.equal(preparo.statusCode, 200)
   assert.deepEqual(preparo.json().fatores, [{ id: fator }])
   assert.match(preparo.json().qr_code, /^data:image\/svg\+xml/)
-  assert.equal(preparo.json().secret, undefined)
+  assert.equal(preparo.json().secret, 'somente-teste')
   assert.equal(preparo.headers['cache-control'], 'no-store')
   assert.equal((await post('verificar', aal1, { fator_id: fator, codigo: '123' })).statusCode, 422)
   assert.equal(
