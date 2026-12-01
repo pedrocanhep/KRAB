@@ -5,8 +5,9 @@ import { useAuthStore } from '../../stores/auth'
 import { criarDespesa, editarDespesa, type Despesa } from '../../services/despesas'
 import { criarReceita, editarReceita, type Receita } from '../../services/receitas'
 import { mensagemErro } from '../../services/http'
-import { hojeSaoPaulo } from '../../services/dashboard'
+import { erroDataLancamento, limitesDataLancamento } from '../../services/datas-lancamento'
 import { criarTentativaIdempotente } from '../../services/idempotencia'
+import CampoMonetario from './CampoMonetario.vue'
 
 import { todasContas, type Conta } from '../../services/contas'
 
@@ -31,14 +32,18 @@ async function carregarContas() {
 }
 onMounted(carregarContas)
 const descricao = ref(props.registro?.descricao ?? '')
-const valor = ref(props.registro ? String(props.registro.valor).replace('.', ',') : '')
-const data = ref(
-  props.registro
-    ? 'data_vencimento' in props.registro
-      ? props.registro.data_vencimento
-      : props.registro.data_recebimento
-    : '',
-)
+const valor = ref(props.registro?.valor.toFixed(2) ?? '')
+const dataOriginal = props.registro
+  ? 'data_vencimento' in props.registro
+    ? props.registro.data_vencimento
+    : props.registro.data_recebimento
+  : ''
+const data = ref(dataOriginal)
+const tipoData = props.tipo === 'receita' ? 'recebimento' : 'vencimento'
+const limites = ref(limitesDataLancamento(tipoData))
+function atualizarLimites() {
+  limites.value = limitesDataLancamento(tipoData)
+}
 const categoria = ref(props.registro?.categoria ?? '')
 const enviando = ref(false)
 const erro = ref('')
@@ -77,19 +82,38 @@ const bloquearConta = computed(() =>
 defineExpose({ alterado, enviando })
 
 // Cadastro e edição usam os mesmos campos e os contratos existentes da API.
-async function salvar() {
+async function salvar(evento: SubmitEvent) {
   if (formularioBloqueado.value) return
   erro.value = ''
   sucesso.value = ''
+  atualizarLimites()
+  const mudouData = data.value !== dataOriginal
+  const mensagemData =
+    !props.registro || mudouData
+      ? erroDataLancamento(data.value, tipoData, limites.value)
+      : undefined
+  if (mensagemData) {
+    erro.value = mensagemData
+    return
+  }
+  // O calendário segue restrito mesmo com uma data histórica intacta. Os demais campos
+  // conservam a validação nativa, sem deixar o intervalo do calendário bloquear a edição.
+  const form = evento.currentTarget as HTMLFormElement
+  for (const campo of Array.from(form.elements)) {
+    if (
+      (campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement) &&
+      campo.type !== 'date' &&
+      !campo.reportValidity()
+    )
+      return
+  }
   enviando.value = true
   emit('ocupado', true)
   try {
-    const decimal = valor.value.trim().replace(',', '.')
+    const decimal = valor.value
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(decimal) || Number(decimal) <= 0) {
       throw new Error('Informe um valor maior que zero, com até duas casas decimais.')
     }
-    if (props.tipo === 'receita' && data.value > hojeSaoPaulo())
-      throw new Error('A data de recebimento não pode ser futura.')
     if (contaOriginalExcluida.value && props.registro && Number(decimal) !== props.registro.valor)
       throw new Error('Restaure a conta antes de alterar o valor da receita.')
     const token = auth.obterToken()
@@ -102,26 +126,33 @@ async function salvar() {
     }
     const { conta_id: conta, ...editaveis } = campos
     if (props.tipo === 'despesa') {
-      const payload = { ...editaveis, data_vencimento: data.value }
       if (props.registro) {
         const podeTrocar = 'status' in props.registro && props.registro.status === 'pendente'
         await editarDespesa(
           props.registro.id,
-          { ...payload, ...(podeTrocar ? { conta_id: conta } : {}) },
+          {
+            ...editaveis,
+            ...(mudouData ? { data_vencimento: data.value } : {}),
+            ...(podeTrocar ? { conta_id: conta } : {}),
+          },
           token,
         )
       } else {
-        const criacao = { ...payload, conta_id: conta }
+        const criacao = { ...editaveis, conta_id: conta, data_vencimento: data.value }
         await criarDespesa(criacao, token, tentativa.chavePara(criacao))
       }
       sucesso.value = props.registro
         ? 'Despesa atualizada com sucesso.'
         : 'Despesa cadastrada. O saldo será atualizado após o pagamento.'
     } else {
-      const payload = { ...editaveis, data_recebimento: data.value }
-      if (props.registro) await editarReceita(props.registro.id, payload, token)
-      else {
-        const criacao = { ...payload, conta_id: conta }
+      if (props.registro) {
+        await editarReceita(
+          props.registro.id,
+          { ...editaveis, ...(mudouData ? { data_recebimento: data.value } : {}) },
+          token,
+        )
+      } else {
+        const criacao = { ...editaveis, conta_id: conta, data_recebimento: data.value }
         await criarReceita(criacao, token, tentativa.chavePara(criacao))
       }
       sucesso.value = props.registro
@@ -143,7 +174,7 @@ async function salvar() {
 </script>
 
 <template>
-  <form class="cadastro-form" @submit.prevent="salvar">
+  <form class="cadastro-form" novalidate @submit.prevent="salvar">
     <p v-if="carregandoContas" role="status">Carregando contas…</p>
     <div v-else-if="erroContas" class="form-error" role="alert">
       <p>{{ erroContas }}</p>
@@ -185,11 +216,10 @@ async function salvar() {
           placeholder="Ex.: serviços do mês"
       /></label>
       <label
-        >Valor (R$)<input
+        >Valor (R$)<CampoMonetario
           v-model="valor"
           :disabled="contaOriginalExcluida"
           required
-          inputmode="decimal"
           placeholder="0,00"
       /></label>
       <label
@@ -198,7 +228,9 @@ async function salvar() {
           v-model="data"
           required
           type="date"
-          :max="tipo === 'receita' ? hojeSaoPaulo() : undefined"
+          :min="limites.minima"
+          :max="limites.maxima"
+          @focus="atualizarLimites"
       /></label>
       <label
         >Categoria<input v-model="categoria" required maxlength="50" placeholder="Ex.: serviços"

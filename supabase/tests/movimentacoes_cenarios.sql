@@ -16,8 +16,8 @@ begin
   --  1) saldo inicial +500 -> 500   2) receita +1200 -> 1700   3) pagamento -200 -> 1500
   --  4) ajuste -50 -> 1450          5) exclusão +250 -> 1700   6) restauração -250 -> 1450
   c := public.criar_conta('TESTE Mov', 'corrente', 500);
-  perform public.criar_receita(c.id, 'Salário', 1200, '2026-10-01', 'Salário');
-  r := public.criar_despesa(c.id, 'Água', 200, '2026-10-15', 'Contas');
+  perform public.criar_receita(c.id, 'Salário', 1200, hoje - 1, 'Salário');
+  r := public.criar_despesa(c.id, 'Água', 200, hoje + 1, 'Contas');
   d := (r->'despesa'->>'id')::uuid;
   perform public.pagar_despesa(d);
   perform public.editar_despesa(d, null, 250);

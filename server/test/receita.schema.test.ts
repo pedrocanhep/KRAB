@@ -14,35 +14,33 @@ const base = {
   categoria: 'Salário',
 }
 
-test('aceita uma receita válida', () => {
+test('aceita uma receita válida', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-09T01:00:00Z') })
   assert.equal(criarReceitaSchema.safeParse(base).success, true)
 })
 
-// alteração Pedro: não havia cobertura de hoje e passado no fuso financeiro; agora criação e edição são testadas na virada UTC.
-test('criação e edição aceitam hoje e passado no fuso de São Paulo', (t) => {
-  // Em UTC já é dia 9; em São Paulo ainda é dia 8.
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-09T01:00:00Z') })
-  for (const data_recebimento of ['2026-11-08', '2026-11-07']) {
+// alteração Pedro: cobre o último dia do mês, os limites inclusivos e a virada do dia local.
+test('criação aceita os limites de seis meses e hoje em São Paulo', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-01T01:00:00Z') })
+  for (const data_recebimento of ['2026-02-28', '2026-08-31']) {
     assert.equal(criarReceitaSchema.safeParse({ ...base, data_recebimento }).success, true)
-    assert.equal(editarReceitaSchema.safeParse({ data_recebimento }).success, true)
   }
-})
-
-// alteração Pedro: a criação futura não tinha teste de rejeição; agora o teste exige recusa conforme a data de São Paulo.
-test('criação rejeita recebimento futuro mesmo quando a data UTC já virou', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-09T01:00:00Z') })
-  const resultado = criarReceitaSchema.safeParse({ ...base, data_recebimento: '2026-11-09' })
-  assert.equal(resultado.success, false)
-  if (!resultado.success) assert.match(resultado.error.issues[0]!.message, /não pode ser futura/)
-})
-
-// alteração Pedro: não havia teste do limite temporal na edição; agora verifica rejeição futura e liberação após a virada do dia local.
-test('edição rejeita recebimento futuro e permite editar outros campos', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-09T01:00:00Z') })
-  assert.equal(editarReceitaSchema.safeParse({ data_recebimento: '2026-11-09' }).success, false)
-  assert.equal(editarReceitaSchema.safeParse({ descricao: 'Descrição corrigida' }).success, true)
+  for (const data_recebimento of ['2026-02-27', '2026-09-01']) {
+    const resultado = criarReceitaSchema.safeParse({ ...base, data_recebimento })
+    assert.ok(!resultado.success)
+    assert.match(resultado.error.issues[0]!.message, /entre 28\/02\/2026 e 31\/08\/2026/)
+  }
   t.mock.timers.tick(2 * 60 * 60 * 1000)
-  assert.equal(editarReceitaSchema.safeParse({ data_recebimento: '2026-11-09' }).success, true)
+  assert.equal(
+    criarReceitaSchema.safeParse({ ...base, data_recebimento: '2026-09-01' }).success,
+    true,
+  )
+})
+
+// alteração Pedro: o schema valida o formato e a rota decide se a data histórica mudou.
+test('edição valida datas inexistentes e permite omitir a data', () => {
+  assert.equal(editarReceitaSchema.safeParse({ data_recebimento: '2026-02-31' }).success, false)
+  assert.equal(editarReceitaSchema.safeParse({ descricao: 'Descrição corrigida' }).success, true)
 })
 
 test('rejeita valor zero, negativo, com 3 casas ou número (não string)', () => {

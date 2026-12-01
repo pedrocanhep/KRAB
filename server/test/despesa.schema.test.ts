@@ -15,8 +15,20 @@ const base = {
   categoria: 'Contas',
 }
 
-test('aceita uma despesa válida', () => {
+test('aceita uma despesa válida', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-09T01:00:00Z') })
   assert.equal(criarDespesaSchema.safeParse(base).success, true)
+})
+
+// alteração Pedro: confirma os dois limites de vencimento em um ano bissexto.
+test('cadastro limita vencimento a seis meses atrás e dez anos adiante', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2028-02-29T12:00:00Z') })
+  for (const data_vencimento of ['2027-08-29', '2038-02-28']) {
+    assert.equal(criarDespesaSchema.safeParse({ ...base, data_vencimento }).success, true)
+  }
+  for (const data_vencimento of ['2027-08-28', '2038-03-01']) {
+    assert.equal(criarDespesaSchema.safeParse({ ...base, data_vencimento }).success, false)
+  }
 })
 
 test('rejeita valor zero, negativo, com 3 casas ou número (não string)', () => {
@@ -31,7 +43,10 @@ test('rejeita campos obrigatórios em branco', () => {
 })
 
 test('rejeita vencimento inexistente', () => {
-  assert.equal(criarDespesaSchema.safeParse({ ...base, data_vencimento: '2026-02-31' }).success, false)
+  assert.equal(
+    criarDespesaSchema.safeParse({ ...base, data_vencimento: '2026-02-31' }).success,
+    false,
+  )
 })
 
 test('NÃO aceita o cliente definir status, valor_pago ou user_id na criação', () => {
@@ -56,5 +71,8 @@ test('pagamento: só aceita data opcional (pagamento é integral, sem valor_pago
 test('listagem: filtros e intervalo de datas', () => {
   assert.equal(listarDespesasSchema.safeParse({ status: 'pendente' }).success, true)
   assert.equal(listarDespesasSchema.safeParse({ status: 'atrasada' }).success, false)
-  assert.equal(listarDespesasSchema.safeParse({ de: '2026-10-10', ate: '2026-10-01' }).success, false)
+  assert.equal(
+    listarDespesasSchema.safeParse({ de: '2026-10-10', ate: '2026-10-01' }).success,
+    false,
+  )
 })

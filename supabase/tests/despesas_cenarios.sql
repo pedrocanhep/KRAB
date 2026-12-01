@@ -2,6 +2,7 @@
 
 do $$
 declare
+  hoje date := (now() at time zone 'America/Sao_Paulo')::date;
   u uuid := '74a9bd78-fcb3-4274-a2f4-27322939be7f';  
   c1 uuid; c2 uuid; d1 uuid; d2 uuid; d3 uuid; d4 uuid;
   r jsonb; s numeric; n int;
@@ -11,7 +12,7 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
-  r := public.criar_despesa(c1, 'Conta de água', 200, '2026-10-15', 'Contas');
+  r := public.criar_despesa(c1, 'Conta de água', 200, hoje + 1, 'Contas');
   d1 := (r->'despesa'->>'id')::uuid;
   assert r->'despesa'->>'status' = 'pendente', '1: deveria nascer pendente';
   select saldo_disponivel into s from public.conta where id = c1;
@@ -66,7 +67,7 @@ begin
   select saldo_disponivel into n from public.conta where id = c1;
   assert s = n, '9: soma do ledger (' || s || ') diferente do saldo (' || n || ')';
 
-  r := public.criar_despesa(c1, 'Internet', 80, '2026-10-20', 'Contas');
+  r := public.criar_despesa(c1, 'Internet', 80, hoje + 2, 'Contas');
   d2 := (r->'despesa'->>'id')::uuid;
   perform public.excluir_despesa(d2);
   perform public.restaurar_despesa(d2);
@@ -83,14 +84,14 @@ begin
   assert s = -250, '11b: conta 1 não deveria mudar, deu ' || s;
 
   -- 12) idempotência na criação
-  r := public.criar_despesa(c1, 'Luz', 100, '2026-10-25', 'Contas', 'chave-teste-0001');
+  r := public.criar_despesa(c1, 'Luz', 100, hoje + 3, 'Contas', 'chave-teste-0001');
   d3 := (r->'despesa'->>'id')::uuid;
-  r := public.criar_despesa(c1, 'Luz', 100, '2026-10-25', 'Contas', 'chave-teste-0001');
+  r := public.criar_despesa(c1, 'Luz', 100, hoje + 3, 'Contas', 'chave-teste-0001');
   d4 := (r->'despesa'->>'id')::uuid;
   assert d3 = d4, '12: mesma chave deveria devolver a mesma despesa';
 
   begin
-    perform public.pagar_despesa(d3, current_date + 5);
+    perform public.pagar_despesa(d3, hoje + 5);
     assert false, 'deveria ter falhado';
   exception when others then
     assert sqlerrm like '%data_pagamento_invalida%', '13: erro inesperado: ' || sqlerrm;

@@ -2,13 +2,13 @@ import type { FastifyInstance } from 'fastify'
 import { autenticar } from '../auth.ts'
 import { responderErroDb } from '../errors.ts'
 import { chaveIdempotenciaSchema, idParamSchema } from '../schemas/comum.ts'
+import { erroIntervaloDataEdicao } from '../schemas/data-lancamento.ts'
 import {
   criarDespesaSchema,
   editarDespesaSchema,
   listarDespesasSchema,
   pagarDespesaSchema,
 } from '../schemas/despesa.ts'
-
 
 export async function despesasRoutes(app: FastifyInstance) {
   app.addHook('preHandler', autenticar)
@@ -58,7 +58,9 @@ export async function despesasRoutes(app: FastifyInstance) {
     const { data, error } = await req.db.from('despesa').select('*').eq('id', id).maybeSingle()
     if (error) return responderErroDb(reply, error)
     if (!data) {
-      return reply.code(404).send({ erro: 'despesa_nao_encontrada', mensagem: 'Despesa não encontrada.' })
+      return reply
+        .code(404)
+        .send({ erro: 'despesa_nao_encontrada', mensagem: 'Despesa não encontrada.' })
     }
 
     const hist = await req.db
@@ -75,12 +77,26 @@ export async function despesasRoutes(app: FastifyInstance) {
   app.patch('/despesas/:id', async (req, reply) => {
     const { id } = idParamSchema.parse(req.params)
     const body = editarDespesaSchema.parse(req.body)
+    let vencimento = body.data_vencimento
+    // alteração Pedro: manter o vencimento histórico não regrava a data nem bloqueia outros ajustes.
+    const erroData = erroIntervaloDataEdicao(vencimento, 'vencimento')
+    if (erroData) {
+      const { data: atual, error } = await req.db
+        .from('despesa')
+        .select('data_vencimento')
+        .eq('id', id)
+        .eq('user_id', req.userId)
+        .maybeSingle()
+      if (error) return responderErroDb(reply, error)
+      if (atual?.data_vencimento !== vencimento) throw erroData
+      vencimento = undefined
+    }
 
     const { data, error } = await req.db.rpc('editar_despesa', {
       p_id: id,
       p_descricao: body.descricao,
       p_valor: body.valor,
-      p_vencimento: body.data_vencimento,
+      p_vencimento: vencimento,
       p_categoria: body.categoria,
       p_conta_id: body.conta_id,
     })
@@ -88,14 +104,26 @@ export async function despesasRoutes(app: FastifyInstance) {
     return data
   })
 
- 
   app.post('/despesas/:id/pagamento', async (req, reply) => {
     const { id } = idParamSchema.parse(req.params)
     const body = pagarDespesaSchema.parse(req.body ?? {})
+    const dataPagamento = body.data_pagamento
+    // alteração Pedro: um pagamento novo exige data válida, mas a repetição do mesmo pagamento preserva o histórico.
+    const erroData = erroIntervaloDataEdicao(dataPagamento, 'pagamento')
+    if (erroData) {
+      const { data: atual, error } = await req.db
+        .from('despesa')
+        .select('status, data_pagamento')
+        .eq('id', id)
+        .eq('user_id', req.userId)
+        .maybeSingle()
+      if (error) return responderErroDb(reply, error)
+      if (atual?.status !== 'paga' || atual.data_pagamento !== dataPagamento) throw erroData
+    }
 
     const { data, error } = await req.db.rpc('pagar_despesa', {
       p_id: id,
-      p_data: body.data_pagamento ?? null,
+      p_data: dataPagamento ?? null,
     })
     if (error) return responderErroDb(reply, error)
     return data

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { hojeSaoPaulo } from './relatorio.ts'
+import { dataLancamentoSchema } from './data-lancamento.ts'
 
 const valor = z
   .string()
@@ -16,19 +16,14 @@ const data = z
 
 const descricao = z.string().trim().min(1, 'Descrição obrigatória.').max(100)
 const categoria = z.string().trim().min(1, 'Categoria obrigatória.').max(50)
-// alteração Pedro: a data era validada apenas quanto ao formato e existência; agora também não pode superar hoje em São Paulo.
-const dataRecebimento = data.refine(
-  (v) => v <= hojeSaoPaulo(),
-  'A data de recebimento não pode ser futura.',
-)
 
 export const criarReceitaSchema = z
   .object({
     conta_id: z.string().uuid(),
     descricao,
     valor,
-    // alteração Pedro: a criação aceitava recebimento futuro; agora usa a validação de data não futura.
-    data_recebimento: dataRecebimento,
+    // alteração Pedro: o cadastro limita o recebimento aos últimos seis meses de calendário.
+    data_recebimento: dataLancamentoSchema('recebimento'),
     categoria,
   })
   .strict()
@@ -37,8 +32,8 @@ export const editarReceitaSchema = z
   .object({
     descricao: descricao.optional(),
     valor: valor.optional(),
-    // alteração Pedro: a edição aceitava recebimento futuro; agora aplica a mesma validação da criação.
-    data_recebimento: dataRecebimento.optional(),
+    // alteração Pedro: o intervalo da edição depende da data já gravada e é verificado na rota.
+    data_recebimento: data.optional(),
     categoria: categoria.optional(),
   })
   .strict()

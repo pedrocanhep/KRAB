@@ -1,4 +1,5 @@
 import type { FastifyReply } from 'fastify'
+import { mensagemIntervaloData } from './schemas/data-lancamento.ts'
 
 type ErroDb = { message: string; code?: string }
 
@@ -38,11 +39,24 @@ const MENSAGENS: Record<string, { status: number; mensagem: string }> = {
     status: 422,
     mensagem: 'A data de início não pode ser anterior a 31 dias atrás.',
   },
-  data_pagamento_invalida: { status: 422, mensagem: 'A data de pagamento não pode ser futura.' },
-  // alteração Pedro: recebimento futuro não tinha erro de negócio; a rejeição da RPC é traduzida para HTTP 422.
+  // alteração Pedro: os erros das RPCs usam o mesmo intervalo das validações do Fastify.
+  data_pagamento_invalida: {
+    status: 422,
+    get mensagem() {
+      return mensagemIntervaloData('pagamento')
+    },
+  },
   data_recebimento_invalida: {
     status: 422,
-    mensagem: 'A data de recebimento não pode ser futura.',
+    get mensagem() {
+      return mensagemIntervaloData('recebimento')
+    },
+  },
+  data_vencimento_invalida: {
+    status: 422,
+    get mensagem() {
+      return mensagemIntervaloData('vencimento')
+    },
   },
 }
 

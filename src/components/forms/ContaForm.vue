@@ -10,13 +10,15 @@ import {
 } from '../../services/contas'
 import { mensagemErro } from '../../services/http'
 import { useAuthStore } from '../../stores/auth'
+import CampoMonetario from './CampoMonetario.vue'
+import { alternarSinalMonetario } from './mascara-monetaria'
 
 const props = defineProps<{ registro?: Conta }>()
 const emit = defineEmits<{ salvo: []; ocupado: [valor: boolean] }>()
 const auth = useAuthStore()
 const nome = ref(props.registro?.nome ?? '')
 const tipo = ref<CriarConta['tipo']>(props.registro?.tipo ?? 'corrente')
-const saldo = ref('0,00')
+const saldo = ref('0.00')
 const codBanco = ref(props.registro?.cod_banco ?? '')
 const agencia = ref(props.registro?.agencia ?? '')
 const numConta = ref(props.registro?.num_conta ?? '')
@@ -45,7 +47,7 @@ async function salvar() {
   erro.value = sucesso.value = ''
   try {
     // O contrato permite saldo inicial negativo. Preservamos o decimal em texto.
-    const decimal = saldo.value.trim().replace(',', '.')
+    const decimal = saldo.value
     if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(decimal))
       throw new Error('Informe um saldo com até duas casas decimais.')
     const bancarios: DadosBancarios = {
@@ -69,7 +71,7 @@ async function salvar() {
       sucesso.value = 'Conta cadastrada com sucesso.'
       nome.value = ''
       tipo.value = 'corrente'
-      saldo.value = '0,00'
+      saldo.value = '0.00'
       codBanco.value = agencia.value = numConta.value = digito.value = ''
     }
     emit('salvo')
@@ -101,9 +103,20 @@ async function salvar() {
           <option value="outro">Outro</option>
         </select></label
       >
-      <label v-if="!registro"
-        >Saldo inicial (R$)<input v-model="saldo" required inputmode="decimal"
-      /></label>
+      <div v-if="!registro" class="saldo-inicial">
+        <label
+          >Saldo inicial (R$)<CampoMonetario v-model="saldo" permite-negativo required
+        /></label>
+        <button
+          type="button"
+          class="saldo-sinal"
+          aria-label="Saldo inicial negativo"
+          :aria-pressed="saldo.startsWith('-')"
+          @click="saldo = alternarSinalMonetario(saldo)"
+        >
+          ±
+        </button>
+      </div>
       <details>
         <summary>Dados bancários opcionais</summary>
         <div class="optional-fields">
@@ -141,4 +154,26 @@ async function salvar() {
 
 <style scoped>
 @import '../../assets/forms.css';
+
+.saldo-inicial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.saldo-sinal {
+  box-sizing: border-box;
+  min-width: 44px;
+  padding: 13px 10px;
+  border: 1px solid var(--border-28433e);
+  border-radius: 10px;
+  background: var(--field-0a211d);
+  color: var(--text-f6faf9);
+  font: inherit;
+  cursor: pointer;
+}
+.saldo-sinal[aria-pressed='true'] {
+  border-color: var(--focus-00bf88);
+  font-weight: 700;
+}
 </style>

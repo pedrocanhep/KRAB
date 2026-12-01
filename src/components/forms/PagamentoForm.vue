@@ -2,20 +2,31 @@
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { pagarDespesa, type Despesa, type ResultadoDespesa } from '../../services/despesas'
-import { hojeSaoPaulo, moeda } from '../../services/dashboard'
+import { moeda } from '../../services/dashboard'
+import { erroDataLancamento, limitesDataLancamento } from '../../services/datas-lancamento'
 import { mensagemErro } from '../../services/http'
 import { useAuthStore } from '../../stores/auth'
 const props = defineProps<{ despesa: Despesa }>()
 const emit = defineEmits<{ ocupado: [valor: boolean]; salvo: [resultado: ResultadoDespesa] }>()
 const auth = useAuthStore()
-const data = ref(hojeSaoPaulo())
+const limites = ref(limitesDataLancamento('pagamento'))
+const data = ref(limites.value.maxima)
+function atualizarLimites() {
+  limites.value = limitesDataLancamento('pagamento')
+}
+function usarHoje() {
+  atualizarLimites()
+  data.value = limites.value.maxima
+}
 const enviando = ref(false)
 const erro = ref('')
 async function pagar() {
   if (enviando.value) return
   erro.value = ''
-  if (!data.value || data.value > hojeSaoPaulo()) {
-    erro.value = 'Informe uma data de pagamento até hoje.'
+  atualizarLimites()
+  const mensagem = erroDataLancamento(data.value, 'pagamento', limites.value)
+  if (mensagem) {
+    erro.value = mensagem
     return
   }
   if (
@@ -38,13 +49,19 @@ async function pagar() {
 }
 </script>
 <template>
-  <form class="cadastro-form" @submit.prevent="pagar">
+  <form class="cadastro-form" novalidate @submit.prevent="pagar">
     <p>{{ despesa.descricao }} — {{ moeda(despesa.valor) }}</p>
     <fieldset :disabled="enviando">
       <label
-        >Data do pagamento<input v-model="data" type="date" :max="hojeSaoPaulo()" required
+        >Data do pagamento<input
+          v-model="data"
+          type="date"
+          :min="limites.minima"
+          :max="limites.maxima"
+          required
+          @focus="atualizarLimites"
       /></label>
-      <button type="button" class="retry" @click="data = hojeSaoPaulo()">Usar hoje</button>
+      <button type="button" class="retry" @click="usarHoje">Usar hoje</button>
       <button class="submit-button" :disabled="!auth.accessToken">
         {{ enviando ? 'Registrando…' : 'Confirmar pagamento' }}
       </button>

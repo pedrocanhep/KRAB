@@ -2,6 +2,7 @@
 
 do $$
 declare
+  hoje date := (now() at time zone 'America/Sao_Paulo')::date;
   u uuid := '74a9bd78-fcb3-4274-a2f4-27322939be7f';  -- UID do seu usuário de teste
   c1 public.conta; c2 public.conta; c3 public.conta;
   d1 uuid; r jsonb; s numeric; n int; t text; ag text;
@@ -52,7 +53,7 @@ c1 := public.criar_conta('TESTE Banco A', 'corrente', 500, '260', '1234', '56789
   end;
 
   -- 7) conta com despesa PENDENTE não pode ser excluída
-  r := public.criar_despesa(c1.id, 'Luz', 200, '2026-10-15', 'Contas');
+  r := public.criar_despesa(c1.id, 'Luz', 200, hoje + 1, 'Contas');
   d1 := (r->'despesa'->>'id')::uuid;
   begin
     perform public.excluir_conta(c1.id);
@@ -79,7 +80,7 @@ c1 := public.criar_conta('TESTE Banco A', 'corrente', 500, '260', '1234', '56789
     assert sqlerrm like '%estado_invalido%', '9a: erro inesperado: ' || sqlerrm;
   end;
   begin
-    perform public.criar_despesa(c1.id, 'Teste', 10, '2026-10-20', 'Contas');
+    perform public.criar_despesa(c1.id, 'Teste', 10, hoje + 2, 'Contas');
     assert false, 'deveria ter falhado';
   exception when others then
     assert sqlerrm like '%conta_nao_encontrada%', '9b: erro inesperado: ' || sqlerrm;
