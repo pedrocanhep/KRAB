@@ -5,22 +5,24 @@ import {
   descricaoSchema as descricao,
   valorSchema as valor,
 } from './comum.ts'
+import { dataLancamentoSchema } from './data-lancamento.ts'
 
 export const criarDespesaSchema = z
   .object({
     conta_id: z.string().uuid(),
     descricao,
     valor,
-    data_vencimento: data,
+    // alteração Pedro: aplica o intervalo de vencimento apenas ao cadastro, sem afetar filtros.
+    data_vencimento: dataLancamentoSchema('vencimento'),
     categoria,
   })
   .strict()
 
-// Em despesa PAGA, conta_id é recusado pelo banco (409). Em pendente, pode trocar.
 export const editarDespesaSchema = z
   .object({
     descricao: descricao.optional(),
     valor: valor.optional(),
+    // alteração Pedro: a rota valida o intervalo se o vencimento mudar.
     data_vencimento: data.optional(),
     categoria: categoria.optional(),
     conta_id: z.string().uuid().optional(),
@@ -28,9 +30,9 @@ export const editarDespesaSchema = z
   .strict()
   .refine((o) => Object.keys(o).length > 0, 'Informe ao menos um campo para alterar.')
 
-// Pagamento é integral: não existe valor_pago aqui. Data é opcional (padrão: hoje, fuso de São Paulo).
 export const pagarDespesaSchema = z
   .object({
+    // alteração Pedro: a rota distingue um pagamento novo da repetição de um pagamento histórico.
     data_pagamento: data.optional(),
   })
   .strict()
@@ -40,7 +42,7 @@ export const listarDespesasSchema = z
     conta_id: z.string().uuid().optional(),
     status: z.enum(['pendente', 'paga']).optional(),
     categoria: z.string().trim().min(1).max(50).optional(),
-    de: data.optional(),   // filtram por data de vencimento
+    de: data.optional(), // filtram por data de vencimento
     ate: data.optional(),
     situacao: z.enum(['ativas', 'excluidas', 'todas']).default('ativas'),
     limit: z.coerce.number().int().min(1).max(100).default(20),

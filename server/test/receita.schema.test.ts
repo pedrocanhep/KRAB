@@ -14,8 +14,33 @@ const base = {
   categoria: 'Salário',
 }
 
-test('aceita uma receita válida', () => {
+test('aceita uma receita válida', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-09T01:00:00Z') })
   assert.equal(criarReceitaSchema.safeParse(base).success, true)
+})
+
+// alteração Pedro: cobre o último dia do mês, os limites inclusivos e a virada do dia local.
+test('criação aceita os limites de seis meses e hoje em São Paulo', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-01T01:00:00Z') })
+  for (const data_recebimento of ['2026-02-28', '2026-08-31']) {
+    assert.equal(criarReceitaSchema.safeParse({ ...base, data_recebimento }).success, true)
+  }
+  for (const data_recebimento of ['2026-02-27', '2026-09-01']) {
+    const resultado = criarReceitaSchema.safeParse({ ...base, data_recebimento })
+    assert.ok(!resultado.success)
+    assert.match(resultado.error.issues[0]!.message, /entre 28\/02\/2026 e 31\/08\/2026/)
+  }
+  t.mock.timers.tick(2 * 60 * 60 * 1000)
+  assert.equal(
+    criarReceitaSchema.safeParse({ ...base, data_recebimento: '2026-09-01' }).success,
+    true,
+  )
+})
+
+// alteração Pedro: o schema valida o formato e a rota decide se a data histórica mudou.
+test('edição valida datas inexistentes e permite omitir a data', () => {
+  assert.equal(editarReceitaSchema.safeParse({ data_recebimento: '2026-02-31' }).success, false)
+  assert.equal(editarReceitaSchema.safeParse({ descricao: 'Descrição corrigida' }).success, true)
 })
 
 test('rejeita valor zero, negativo, com 3 casas ou número (não string)', () => {
@@ -46,6 +71,12 @@ test('edição: exige ao menos um campo e não permite trocar conta_id', () => {
 })
 
 test('listagem: data inicial posterior à final é inválida', () => {
-  assert.equal(listarReceitasSchema.safeParse({ de: '2026-10-10', ate: '2026-10-01' }).success, false)
-  assert.equal(listarReceitasSchema.safeParse({ de: '2026-10-01', ate: '2026-10-10' }).success, true)
+  assert.equal(
+    listarReceitasSchema.safeParse({ de: '2026-10-10', ate: '2026-10-01' }).success,
+    false,
+  )
+  assert.equal(
+    listarReceitasSchema.safeParse({ de: '2026-10-01', ate: '2026-10-10' }).success,
+    true,
+  )
 })

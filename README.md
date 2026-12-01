@@ -46,3 +46,9 @@ npm run build
 ```sh
 npm run lint
 ```
+
+## Hospedagem no Render
+
+- **Backend (Web Service)** com diretório raiz `server`, build `npm ci`, start `npm start` e health check `/health`. Use Node 24. Configure `NODE_ENV=production`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `CORS_ORIGIN` com a origem HTTPS exata do frontend. O Render fornece `PORT`.
+- **Frontend (Static Site)** com build `npm ci && npm run build`, publicação de `dist` e rewrite de `/*` para `/index.html`. Configure `VITE_API_URL` com a URL HTTPS pública do backend antes do build.
+- No Supabase Auth, quando a hospedagem for autorizada, configure a Site URL HTTPS do frontend e a URL HTTPS terminada em `/login` para confirmação de e-mail. Mantenha TOTP com cadastro e verificação habilitados.
