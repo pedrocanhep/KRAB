@@ -24,9 +24,23 @@ const fator = ref('')
 const codigo = ref('')
 const erroTotp = ref('')
 const erroLogin = ref('')
+const mensagemCopia = ref('')
+
+async function copiarChaveTotp() {
+  const chave = preparo.value?.secret
+  if (!chave) return
+
+  try {
+    await navigator.clipboard.writeText(chave)
+    mensagemCopia.value = 'Chave copiada!'
+  } catch {
+    mensagemCopia.value = 'Selecione e copie a chave manualmente.'
+  }
+}
 function voltarAoLogin(mensagem = '') {
   sessaoInicial.value = undefined
   preparo.value = undefined
+  mensagemCopia.value = ''
   fator.value = codigo.value = ''
   erroTotp.value = mensagem
 }
@@ -162,6 +176,37 @@ onBeforeUnmount(() => {
           <p v-else class="auth-totp-instructions">
             Abra seu aplicativo autenticador e digite o código do KRAB.
           </p>
+          <div v-if="preparo.secret" class="auth-field">
+            <details class="auth-manual-totp">
+              <summary>Não consegue escanear o QR Code?</summary>
+              <p class="auth-totp-instructions">
+                No autenticador, adicione uma conta manualmente.
+                Use o nome KRAB, a chave abaixo e selecione a opção
+                baseada em tempo (TOTP).
+              </p>
+              <label for="totp-secret">Chave de configuração</label>
+              <input
+                id="totp-secret"
+                :value="preparo.secret"
+                type="text"
+                readonly
+                autocomplete="off"
+                spellcheck="false"
+                @focus="($event.target as HTMLInputElement).select()"
+              />
+              <button
+                class="auth-secondary"
+                type="button"
+                @click="copiarChaveTotp"
+              >
+                Copiar chave
+              </button>
+              <p role="status">{{ mensagemCopia }}</p>
+              <p class="auth-totp-instructions">
+                Não compartilhe esta chave com ninguém.
+              </p>
+            </details>
+          </div>
           <div v-if="preparo.fatores.length > 1" class="auth-field">
             <label for="totp-fator">Autenticador</label>
             <select id="totp-fator" v-model="fator">
@@ -275,5 +320,26 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   padding: 8px;
   background: white;
+}
+
+.auth-manual-totp {
+  display: grid;
+  gap: 10px;
+}
+
+.auth-manual-totp summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.auth-manual-totp input {
+  width: 100%;
+  font-family: monospace;
+  box-sizing: border-box;
+}
+
+.auth-manual-totp button {
+  width: 100%;
+  margin-top: 8px;
 }
 </style>
