@@ -7,11 +7,13 @@ const relatorioPorCategoria =
   (tipo: 'receitas' | 'despesas') => async (req: FastifyRequest, reply: FastifyReply) => {
     const f = relatorioSchema.parse(req.query)
 
+    // alteração Pedro: categorias apenas agrupavam; o parâmetro agora restringe o conjunto antes da agregação.
     const { data, error } = await req.db.rpc('relatorio_categorias', {
       p_tipo: tipo,
       p_de: f.de,
       p_ate: f.ate,
       p_conta_id: f.conta_id ?? null,
+      ...(f.categoria ? { p_categoria: f.categoria } : {}),
     })
     if (error) return responderErroDb(reply, error)
     return data
@@ -23,10 +25,12 @@ export async function relatoriosRoutes(app: FastifyInstance) {
   app.get('/extrato', async (req, reply) => {
     const f = extratoSchema.parse(req.query)
 
+    // alteração Pedro: categoria apenas ordenava; o filtro é enviado ao banco antes da paginação.
     const { data, error } = await req.db.rpc('extrato', {
       p_de: f.de,
       p_ate: f.ate,
       p_conta_id: f.conta_id ?? null,
+      ...(f.categoria ? { p_categoria: f.categoria } : {}),
       p_tipo: f.tipo,
       p_ordem: f.ordem,
       p_limit: f.limit,

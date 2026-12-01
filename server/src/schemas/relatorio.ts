@@ -11,6 +11,9 @@ export const somarDias = (iso: string, dias: number): string => {
   return d.toISOString().slice(0, 10)
 }
 
+// alteração Pedro: relatórios aceitavam apenas as dimensões anteriores; categoria é um filtro opcional com o limite do cadastro.
+const categoriaFiltro = z.string().trim().min(1).max(50).optional()
+
 const msgIntervalo = { message: 'Intervalo de datas inválido.', path: ['de'] }
 
 // Período padrão: últimos 30 dias (de = hoje - 29, ate = hoje), como no mockup.
@@ -19,6 +22,7 @@ export const extratoSchema = z
     de: dataSchema.optional(),
     ate: dataSchema.optional(),
     conta_id: z.string().uuid().optional(),
+    categoria: categoriaFiltro,
     tipo: z.enum(['todos', 'receitas', 'despesas']).default('todos'),
     ordem: z.enum(['data', 'categoria']).default('data'),
     limit: z.coerce.number().int().min(1).max(500).default(100),
@@ -35,6 +39,7 @@ export const relatorioSchema = z
     de: dataSchema.optional(),
     ate: dataSchema.optional(),
     conta_id: z.string().uuid().optional(),
+    categoria: categoriaFiltro,
   })
   .transform((o) => {
     const ate = o.ate ?? hojeSaoPaulo()

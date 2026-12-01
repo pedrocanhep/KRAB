@@ -49,3 +49,12 @@ test('relatório: período padrão e validação de datas', () => {
   assert.equal(relatorioSchema.safeParse({ de: '2026-02-31' }).success, false)
   assert.equal(relatorioSchema.safeParse({ de: '2026-10-10', ate: '2026-10-01' }).success, false)
 })
+
+test('categoria opcional passa pelo extrato e pelos relatórios com o mesmo limite', () => {
+  for (const schema of [extratoSchema, relatorioSchema]) {
+    assert.equal(schema.parse({ categoria: '  Vendas  ' }).categoria, 'Vendas')
+    assert.equal(schema.parse({}).categoria, undefined)
+    assert.throws(() => schema.parse({ categoria: ' ' }))
+    assert.throws(() => schema.parse({ categoria: 'x'.repeat(51) }))
+  }
+})

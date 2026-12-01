@@ -64,7 +64,10 @@ async function exportar() {
     )
       throw new Error('Os dados mudaram durante a exportação. Tente novamente.')
     const nome = `krab-${naturezaExportada === 'todos' ? 'extrato' : `relatorio-${naturezaExportada}`}-${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}`
-    imprimirDocumento(janela, documentoRelatorio(tituloExportado, conta, dados, resumo, nome))
+    await imprimirDocumento(
+      janela,
+      documentoRelatorio(tituloExportado, conta, dados, resumo, nome, filtros),
+    )
     notificacoes.adicionar({
       tipo: 'sucesso',
       titulo: 'Relatório preparado',
@@ -92,9 +95,10 @@ function periodoPadrao() {
 const padrao = periodoPadrao()
 const de = ref(padrao.de)
 const ate = ref(padrao.ate)
-const contaId = ref('')
+const contaId = ref(typeof route.query.conta_home === 'string' ? route.query.conta_home : '')
 const tipo = ref('todos')
 const ordem = ref('data')
+const categoria = ref('')
 const contas = ref<Conta[]>([])
 const carregandoContas = ref(true)
 const erroContas = ref('')
@@ -105,6 +109,7 @@ const carregando = ref(true)
 const erro = ref('')
 // Só os filtros aplicados participam da paginação e das novas tentativas.
 let aplicados = new URLSearchParams(padrao)
+if (contaId.value) aplicados.set('conta_id', contaId.value)
 let consulta = 0
 async function carregarContas() {
   carregandoContas.value = true
@@ -159,10 +164,9 @@ function aplicar() {
   }
   aplicados = new URLSearchParams({ de: de.value, ate: ate.value })
   if (contaId.value) aplicados.set('conta_id', contaId.value)
-  if (natureza.value === 'todos') {
-    aplicados.set('tipo', tipo.value)
-    aplicados.set('ordem', ordem.value)
-  }
+  if (natureza.value === 'todos') aplicados.set('tipo', tipo.value)
+  aplicados.set('ordem', ordem.value)
+  if (categoria.value.trim()) aplicados.set('categoria', categoria.value.trim())
   offset.value = 0
   void carregar()
 }
@@ -173,6 +177,7 @@ function limpar() {
   contaId.value = ''
   tipo.value = 'todos'
   ordem.value = 'data'
+  categoria.value = ''
   aplicar()
 }
 function paginar(delta: number) {
@@ -225,13 +230,22 @@ onMounted(() => {
             <option value="despesas">Despesas pagas</option>
           </select></label
         >
-        <label
-          >Ordenar por<select v-model="ordem" :disabled="exportando">
-            <option value="data">Data</option>
-            <option value="categoria">Categoria</option>
-          </select></label
-        >
       </template>
+      <label>
+        Categoria
+        <input
+          v-model="categoria"
+          maxlength="50"
+          placeholder="Todas as categorias"
+          :disabled="exportando"
+        />
+      </label>
+      <label
+        >Ordenar por<select v-model="ordem" :disabled="exportando">
+          <option value="data">Data</option>
+          <option value="categoria">Categoria</option>
+        </select></label
+      >
       <div class="report-filter-actions">
         <button class="submit-button" :disabled="carregando || exportando">Aplicar filtros</button
         ><button type="button" class="retry" :disabled="carregando || exportando" @click="limpar">
@@ -267,6 +281,16 @@ onMounted(() => {
             </dd>
           </div>
         </dl>
+        <dl
+          v-if="relatorio.categorias.length"
+          class="report-categories"
+          aria-label="Totais por categoria"
+        >
+          <div v-for="grupo in relatorio.categorias" :key="grupo.categoria">
+            <dt>{{ grupo.categoria }}</dt>
+            <dd>{{ moeda(grupo.total) }}</dd>
+          </div>
+        </dl>
       </template>
       <dl v-else class="report-summary">
         <div>
@@ -280,6 +304,10 @@ onMounted(() => {
         <div>
           <dt>Resultado do período</dt>
           <dd>{{ moeda(extrato.totais.saldo_periodo) }}</dd>
+        </div>
+        <div v-if="extrato.saldo_final !== undefined">
+          <dt>Saldo final do período</dt>
+          <dd>{{ moeda(extrato.saldo_final) }}</dd>
         </div>
         <div>
           <dt>Saldo atual</dt>
@@ -330,7 +358,10 @@ onMounted(() => {
         </table>
       </div>
       <div class="compact-pagination">
-        <small>{{ extrato.totais.quantidade }} registros</small>
+        <small
+          >{{ extrato.totais.quantidade }}
+          {{ extrato.totais.quantidade === 1 ? 'registro' : 'registros' }}</small
+        >
         <button
           class="retry"
           aria-label="Página anterior"

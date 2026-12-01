@@ -133,7 +133,7 @@ async function exportar() {
         )
       return linha
     })
-    imprimirDocumento(janela, documentoListagem(titulo, nome, metadados, colunas, linhas))
+    await imprimirDocumento(janela, documentoListagem(titulo, nome, metadados, colunas, linhas))
     notificacoes.adicionar({
       tipo: 'sucesso',
       titulo: 'Listagem preparada',
