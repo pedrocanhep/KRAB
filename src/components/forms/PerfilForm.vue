@@ -42,7 +42,7 @@ async function carregar() {
   carregando.value = true
   erroLeitura.value = ''
   try {
-    perfil.value = await obterPerfil(auth.obterToken())
+    perfil.value = await obterPerfil(await auth.obterToken())
   } catch {
     erroLeitura.value = mensagemSessaoOu('Não foi possível carregar seu perfil. Tente novamente.')
   } finally {
@@ -73,7 +73,7 @@ async function salvar() {
   salvando.value = true
   emit('ocupado', true)
   try {
-    perfil.value = await salvarPerfil(valor, auth.obterToken())
+    perfil.value = await salvarPerfil(valor, await auth.obterToken())
     nome.value = perfil.value.nome ?? ''
     editando.value = false
     sucesso.value = 'Perfil atualizado com sucesso.'

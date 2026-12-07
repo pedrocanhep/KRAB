@@ -21,15 +21,16 @@ function rotulo(item: Atividade) {
 }
 async function carregar() {
   const atual = ++leitura
+  const filtro = props.contaId
   carregando.value = true
   erro.value = ''
   itens.value = []
   try {
-    const resultado = await obterAtividades(auth.obterToken(), props.contaId)
+    const resultado = await obterAtividades(await auth.obterToken(), filtro)
     if (atual !== leitura) return
     itens.value = resultado.itens
     await nextTick()
-    lista.value?.scrollTo({ top: 0 })
+    if (atual === leitura) lista.value?.scrollTo({ top: 0 })
   } catch (falha) {
     if (atual === leitura) erro.value = mensagemErro(falha)
   } finally {

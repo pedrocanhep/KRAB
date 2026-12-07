@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmar } from '../components/feedback/confirmacao'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import SideDrawer from '../components/dashboard/SideDrawer.vue'
@@ -51,7 +52,7 @@ async function carregar() {
   try {
     const query = new URLSearchParams({ limit: '50', offset: String(offset.value) })
     if (statusAplicado) query.set('status', statusAplicado)
-    const dados = await listarRecorrencias(auth.obterToken(), query)
+    const dados = await listarRecorrencias(await auth.obterToken(), query)
     if (atual !== consulta) return
     itens.value = dados.itens
     total.value = dados.total
@@ -75,7 +76,7 @@ async function carregarDetalhe() {
   erroDetalhe.value = ''
   detalhe.value = null
   try {
-    const dados = await obterRecorrencia(selecionada.value.id, auth.obterToken())
+    const dados = await obterRecorrencia(selecionada.value.id, await auth.obterToken())
     if (atual === consultaDetalhe) detalhe.value = dados
   } catch (falha) {
     if (atual === consultaDetalhe) erroDetalhe.value = mensagemErro(falha)
@@ -88,9 +89,17 @@ function abrir(registro?: Recorrencia, editar = false) {
   modo.value = !registro ? 'novo' : editar ? 'editar' : 'detalhe'
   if (modo.value === 'detalhe') void carregarDetalhe()
 }
-function fechar() {
+async function fechar() {
   if (ocupado.value) return
-  if (formulario.value?.alterado && !window.confirm('Descartar as alterações e fechar?')) return
+  if (
+    formulario.value?.alterado &&
+    !(await confirmar({
+      titulo: 'Descartar alterações?',
+      mensagem: 'Os dados alterados serão perdidos.',
+      acao: 'Descartar',
+    }))
+  )
+    return
   consultaDetalhe++
   modo.value = null
 }
@@ -103,19 +112,21 @@ async function executar(registro?: Recorrencia) {
   if (ocupado.value) return
   if (
     registro &&
-    !window.confirm(
-      'Finalizar esta recorrência? As despesas pendentes com vencimento após hoje serão canceladas.',
-    )
+    !(await confirmar({
+      titulo: 'Finalizar recorrência?',
+      mensagem: 'As despesas pendentes com vencimento após hoje serão canceladas.',
+      acao: 'Finalizar recorrência',
+    }))
   )
     return
   ocupado.value = true
   erroAcao.value = sucesso.value = ''
   try {
     if (registro) {
-      const r = await finalizarRecorrencia(registro.id, auth.obterToken())
+      const r = await finalizarRecorrencia(registro.id, await auth.obterToken())
       sucesso.value = `Recorrência finalizada. ${r.ocorrencias_canceladas} ocorrências canceladas.`
     } else {
-      const r = await gerarOcorrencias(auth.obterToken())
+      const r = await gerarOcorrencias(await auth.obterToken())
       sucesso.value = `Atualização concluída. ${r.ocorrencias_geradas} ocorrências geradas.`
     }
     await carregar()
@@ -136,7 +147,7 @@ function paginar(delta: number) {
 }
 async function carregarContas() {
   try {
-    contas.value = await todasContas(auth.obterToken(), 'todas')
+    contas.value = await todasContas(await auth.obterToken(), 'todas')
   } catch {
     /* O detalhe mantém o identificador quando o nome não puder ser carregado. */
   }

@@ -87,5 +87,37 @@ export async function verificarTotp(
   codigo: string,
   signal: AbortSignal,
 ): Promise<SessaoLogin> {
-  return lerSessao(await requisitarTotp('verificar', sessao, signal, { fator_id, codigo }))
+  return serializarSessao(async () =>
+    lerSessao(await requisitarTotp('verificar', sessao, signal, { fator_id, codigo })),
+  )
+}
+
+// O lock também coordena abas da mesma origem para que logout, TOTP e rotação
+// não sobrescrevam o cookie uns dos outros. A store deduplica chamadas na aba.
+export function serializarSessao<T>(operacao: () => Promise<T>): Promise<T> {
+  return globalThis.navigator?.locks?.request('krab-sessao', operacao) ?? operacao()
+}
+
+function sessaoDeMesmaOrigem() {
+  return URL_API === '/api'
+}
+
+export async function renovarSessao(): Promise<SessaoLogin | null> {
+  if (!sessaoDeMesmaOrigem()) return null
+  const resposta = await fetch(`${URL_API}/auth/sessao`, {
+    method: 'POST',
+    credentials: 'same-origin',
+  })
+  if (resposta.status === 401) return null
+  if (!resposta.ok) throw new Error('Não foi possível restaurar a sessão. Tente novamente.')
+  return lerSessao(await resposta.json().catch(() => null))
+}
+
+export async function encerrarSessao(): Promise<void> {
+  if (!sessaoDeMesmaOrigem()) return
+  const resposta = await fetch(`${URL_API}/auth/sair`, {
+    method: 'POST',
+    credentials: 'same-origin',
+  })
+  if (!resposta.ok) throw new Error('Não foi possível encerrar a sessão. Tente novamente.')
 }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import LancamentoForm from '../components/forms/LancamentoForm.vue'
 import ContaForm from '../components/forms/ContaForm.vue'
 import PagamentoForm from '../components/forms/PagamentoForm.vue'
 import SideDrawer from '../components/dashboard/SideDrawer.vue'
 import RegistroDetalhe from '../components/consultas/RegistroDetalhe.vue'
+import { confirmar } from '../components/feedback/confirmacao'
 import Icon from '../components/dashboard/DashboardIcon.vue'
 import {
   abrirImpressao,
@@ -43,6 +44,9 @@ import '../assets/forms.css'
 import '../assets/secondary.css'
 
 const route = useRoute()
+const contextoQuery = computed(() =>
+  typeof route.query.conta_home === 'string' ? { conta_home: route.query.conta_home } : {},
+)
 const auth = useAuthStore()
 const notificacoes = useNotificacoesStore()
 const exportando = ref(false)
@@ -90,7 +94,7 @@ async function exportar() {
   let janela: Window | undefined
   try {
     janela = abrirImpressao()
-    const token = auth.obterToken()
+    const token = await auth.obterToken()
     const itens = await consultarListagemCompleta<Conta | Receita | Despesa>((inicio) =>
       dominio === 'conta'
         ? listarContas(token, inicio, filtrosExportados)
@@ -183,10 +187,16 @@ let aplicados = new URLSearchParams({ situacao: 'ativas' })
 let consulta = 0
 const drawerAberto = computed(() => Boolean(detalheId.value || pagando.value))
 const formulario = ref<{ alterado: boolean } | null>(null)
+const painelFormulario = ref<HTMLElement>()
+const tituloFormulario = ref<HTMLElement>()
+const destaqueEdicao = ref(false)
+let tempoDestaque: ReturnType<typeof setTimeout> | undefined
+let origemEdicao: HTMLElement | null = null
+onUnmounted(() => clearTimeout(tempoDestaque))
 async function carregarContas() {
   erroContas.value = ''
   try {
-    contas.value = await todasContas(auth.obterToken(), 'todas')
+    contas.value = await todasContas(await auth.obterToken(), 'todas')
   } catch (falha) {
     erroContas.value = mensagemErro(falha)
   }
@@ -203,13 +213,17 @@ async function carregar() {
   carregando.value = true
   erro.value = ''
   try {
-    const token = auth.obterToken()
+    const dominio = tipo.value
+    const inicio = offset.value
+    const filtrosDaConsulta = aplicados
+    const token = await auth.obterToken()
+    if (atual !== consulta) return
     const resposta =
-      tipo.value === 'conta'
-        ? await listarContas(token, offset.value, aplicados)
-        : tipo.value === 'receita'
-          ? await listarReceitas(token, offset.value, aplicados)
-          : await listarDespesas(token, offset.value, aplicados)
+      dominio === 'conta'
+        ? await listarContas(token, inicio, filtrosDaConsulta)
+        : dominio === 'receita'
+          ? await listarReceitas(token, inicio, filtrosDaConsulta)
+          : await listarDespesas(token, inicio, filtrosDaConsulta)
     if (atual !== consulta) return
     registros.value = resposta.itens
     total.value = resposta.total
@@ -260,30 +274,70 @@ function limparFiltros() {
 function limparEdicao() {
   editandoConta.value = undefined
   editandoMovimento.value = undefined
+  destaqueEdicao.value = false
+  clearTimeout(tempoDestaque)
 }
-function editar(item: Conta | Receita | Despesa) {
+function cancelarEdicao() {
+  limparEdicao()
+  if (origemEdicao?.isConnected) origemEdicao.focus()
+  else tituloFormulario.value?.focus()
+  origemEdicao = null
+}
+async function focarCampoEdicao() {
+  await nextTick()
+  if (!editandoConta.value && !editandoMovimento.value) return
+  if (document.activeElement !== tituloFormulario.value) return
+  painelFormulario.value
+    ?.querySelector<HTMLInputElement>('[data-foco-edicao]:enabled')
+    ?.focus({ preventScroll: true })
+}
+async function editar(item: Conta | Receita | Despesa, evento: MouseEvent) {
   if (ocupado.value) return
+  const origem = evento.currentTarget as HTMLElement
   if (
     formulario.value?.alterado &&
-    !window.confirm('Descartar os dados do formulário e editar outro registro?')
+    !(await confirmar({
+      titulo: 'Descartar dados?',
+      mensagem: 'Os dados do formulário serão perdidos ao editar outro registro.',
+      acao: 'Descartar e editar',
+    }))
   )
     return
+
+  origemEdicao = origem
   limparEdicao()
   if ('nome' in item) editandoConta.value = item
   else editandoMovimento.value = item
+  destaqueEdicao.value = true
+  tempoDestaque = setTimeout(() => (destaqueEdicao.value = false), 2000)
+  await nextTick()
+  const reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  tituloFormulario.value?.focus({ preventScroll: true })
+  painelFormulario.value?.scrollIntoView({
+    behavior: reduzirMovimento ? 'instant' : 'smooth',
+    block: 'start',
+  })
+  void focarCampoEdicao()
 }
 async function acao(item: Conta | Receita | Despesa, restaurar = false) {
   if (ocupado.value) return
   const mensagem = restaurar
-    ? 'Restaurar este registro? O efeito financeiro será reaplicado conforme as regras do sistema.'
+    ? 'O efeito financeiro será reaplicado conforme as regras do sistema.'
     : tipo.value === 'conta'
-      ? 'Excluir esta conta? O saldo deve ser zero e não pode haver despesas pendentes ativas.'
-      : 'Excluir este registro? O saldo será ajustado conforme a regra do sistema.'
-  if (!window.confirm(mensagem)) return
+      ? 'O saldo da conta deve ser zero e não pode haver despesas pendentes ativas.'
+      : 'O saldo será ajustado conforme a regra do sistema.'
+  if (
+    !(await confirmar({
+      titulo: restaurar ? 'Restaurar registro?' : 'Excluir registro?',
+      mensagem,
+      acao: restaurar ? 'Restaurar' : 'Excluir',
+    }))
+  )
+    return
   ocupado.value = true
   erroAcao.value = sucesso.value = aviso.value = ''
   try {
-    const token = auth.obterToken()
+    const token = await auth.obterToken()
     if (tipo.value === 'conta') {
       if (restaurar) await restaurarConta(item.id, token)
       else await excluirConta(item.id, token)
@@ -310,7 +364,10 @@ async function acao(item: Conta | Receita | Despesa, restaurar = false) {
   }
 }
 function salvo() {
+  const estavaEditando = Boolean(editandoConta.value || editandoMovimento.value)
   limparEdicao()
+  origemEdicao = null
+  if (estavaEditando) tituloFormulario.value?.focus({ preventScroll: true })
   sucesso.value = 'Registro salvo com sucesso.'
   void carregar()
   void carregarContas()
@@ -339,23 +396,25 @@ function aposPagar(resultado: ResultadoDespesa) {
   void carregarContas()
 }
 watch(
-  () => route.path,
-  () => {
+  () => [route.path, contextoQuery.value.conta_home] as const,
+  ([, contaHome]) => {
     offset.value = 0
     limparEdicao()
+    origemEdicao = null
     detalheId.value = ''
     pagando.value = null
     erroAcao.value = sucesso.value = aviso.value = ''
     Object.assign(filtros, {
       tipo: '',
       situacao: 'ativas',
-      conta_id: '',
+      conta_id: tipo.value === 'conta' ? '' : (contaHome ?? ''),
       status: '',
       categoria: '',
       de: '',
       ate: '',
     })
     aplicados = new URLSearchParams({ situacao: 'ativas' })
+    if (filtros.conta_id) aplicados.set('conta_id', filtros.conta_id)
     void carregar()
     void carregarContas()
   },
@@ -366,7 +425,9 @@ watch(
 <template>
   <div class="dashboard-shell secondary-page">
     <main class="dashboard-main" :inert="drawerAberto">
-      <RouterLink class="back-control" to="/"><span aria-hidden="true">←</span> Início</RouterLink>
+      <RouterLink class="back-control" :to="{ path: '/', query: contextoQuery }"
+        ><span aria-hidden="true">←</span> Início</RouterLink
+      >
       <header class="page-heading">
         <h1>
           {{ tipo === 'conta' ? 'Contas e caixas' : tipo === 'receita' ? 'Receitas' : 'Despesas' }}
@@ -382,12 +443,23 @@ watch(
         </p>
       </header>
       <nav class="domain-tabs" aria-label="Cadastros financeiros">
-        <RouterLink to="/receitas"><span aria-hidden="true">↗</span> Receitas</RouterLink>
-        <RouterLink to="/despesas"><span aria-hidden="true">↘</span> Despesas</RouterLink>
-        <RouterLink to="/contas"><span aria-hidden="true">▣</span> Contas e caixas</RouterLink>
+        <RouterLink :to="{ path: '/receitas', query: contextoQuery }"
+          ><span aria-hidden="true">↗</span> Receitas</RouterLink
+        >
+        <RouterLink :to="{ path: '/despesas', query: contextoQuery }"
+          ><span aria-hidden="true">↘</span> Despesas</RouterLink
+        >
+        <RouterLink :to="{ path: '/contas', query: contextoQuery }"
+          ><span aria-hidden="true">▣</span> Contas e caixas</RouterLink
+        >
       </nav>
-      <section class="panel" :inert="ocupado && !editandoConta && !editandoMovimento">
-        <h2>
+      <section
+        ref="painelFormulario"
+        class="panel painel-edicao"
+        :class="{ 'edicao-destaque': destaqueEdicao }"
+        :inert="ocupado && !editandoConta && !editandoMovimento"
+      >
+        <h2 ref="tituloFormulario" tabindex="-1">
           {{
             editandoConta || editandoMovimento
               ? tipo === 'conta'
@@ -412,14 +484,17 @@ watch(
           :key="`${tipo}-${editandoMovimento?.id ?? 'novo'}`"
           :tipo="tipo"
           :registro="editandoMovimento"
+          :conta-inicial="contextoQuery.conta_home"
+          @pronto="focarCampoEdicao"
           @ocupado="ocupado = $event"
           @salvo="salvo"
         />
         <button
           v-if="editandoConta || editandoMovimento"
+          type="button"
           class="retry"
           :disabled="ocupado"
-          @click="limparEdicao"
+          @click="cancelarEdicao"
         >
           Cancelar edição
         </button>
@@ -583,7 +658,7 @@ watch(
                     ><button
                       class="retry"
                       :disabled="ocupado || (contaExcluida(item) && tipo !== 'receita')"
-                      @click="editar(item)"
+                      @click="editar(item, $event)"
                     >
                       Editar</button
                     ><button
@@ -649,5 +724,15 @@ watch(
 <style scoped>
 .register-list {
   margin-top: 24px;
+}
+</style>
+
+<style scoped>
+.painel-edicao {
+  scroll-margin-block-start: 1rem;
+}
+.edicao-destaque {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
 </style>

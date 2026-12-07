@@ -11,6 +11,7 @@ import { receitasRoutes } from './routes/receitas.ts'
 import { resumoDesenvolvimentoRoutes } from './routes/resumo-desenvolvimento.ts'
 import { relatoriosRoutes } from './routes/relatorios.ts'
 import { perfilRoutes } from './routes/perfil.ts'
+import { recuperacaoSenhaRoutes } from './routes/senha.ts'
 import { cadastroRoutes } from './routes/cadastro.ts'
 
 export function buildApp() {
@@ -32,7 +33,8 @@ export function buildApp() {
   })
   app.register(perfilRoutes)
   app.register(cadastroRoutes)
-  // alteração Pedro: as rotas de senha estavam registradas sem fluxo homologado; sua implementação fica inativa para a entrega.
+  // alteração Pedro: a recuperação estava desativada. Registramos apenas as rotas públicas do fluxo revisado.
+  app.register(recuperacaoSenhaRoutes)
 
   app.get('/health', async () => ({ status: 'ok' }))
   app.register(authRoutes)

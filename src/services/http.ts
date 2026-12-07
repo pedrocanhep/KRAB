@@ -4,13 +4,13 @@ import { useAuthStore } from '../stores/auth'
 
 // As consultas e cadastros compartilham os erros da API. Traduzimos os nomes
 // internos dos campos para que a validação seja compreensível no formulário.
-export async function verificarResposta(resposta: Response): Promise<void> {
+export async function verificarResposta(resposta: Response, token: string): Promise<void> {
   if (resposta.ok) return
 
   // Um 401 invalida somente o token local. Não redirecionamos automaticamente:
   // assim os dados digitados na tela continuam disponíveis até o usuário sair.
   if (resposta.status === 401) {
-    useAuthStore().invalidarToken()
+    useAuthStore().invalidarToken(token)
     throw new Error('Sessão inválida ou expirada. Entre novamente em /login.')
   }
 
@@ -69,7 +69,7 @@ export async function requisitar<T>(
     },
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
   })
-  await verificarResposta(resposta)
+  await verificarResposta(resposta, token)
   return resposta.json() as Promise<T>
 }
 

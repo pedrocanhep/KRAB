@@ -26,7 +26,7 @@ async function carregarContas() {
   carregandoContas.value = true
   erroContas.value = ''
   try {
-    contas.value = await todasContas(auth.obterToken(), 'todas')
+    contas.value = await todasContas(await auth.obterToken(), 'todas')
   } catch (falha) {
     erroContas.value = mensagemErro(falha)
   } finally {
@@ -41,7 +41,7 @@ async function carregar() {
     const query = new URLSearchParams(aplicados)
     query.set('limit', '50')
     query.set('offset', String(offset.value))
-    const dados = await listarMovimentacoes(auth.obterToken(), query)
+    const dados = await listarMovimentacoes(await auth.obterToken(), query)
     if (atual === consulta) {
       itens.value = dados.itens
       total.value = dados.total

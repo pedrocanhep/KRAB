@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { obterExtrato, obterRelatorio, type Extrato, type Relatorio } from '../services/relatorios'
@@ -17,6 +17,7 @@ import {
 } from '../services/exportacao-relatorio'
 import { useNotificacoesStore } from '../stores/notificacoes'
 
+const props = defineProps<{ contaHome: string }>()
 const route = useRoute()
 const auth = useAuthStore()
 const natureza = computed(() =>
@@ -48,14 +49,14 @@ async function exportar() {
         ? (consultaExportada.get('tipo') ?? 'todos')
         : naturezaExportada,
     )
-    const dados = await consultarExtratoCompleto(filtros, auth.obterToken())
+    const dados = await consultarExtratoCompleto(filtros, await auth.obterToken())
     const filtrosResumo = new URLSearchParams(consultaExportada)
     filtrosResumo.delete('tipo')
     filtrosResumo.delete('ordem')
     const resumo =
       naturezaExportada === 'todos'
         ? null
-        : await obterRelatorio(naturezaExportada, filtrosResumo, auth.obterToken())
+        : await obterRelatorio(naturezaExportada, filtrosResumo, await auth.obterToken())
     if (
       resumo &&
       (resumo.quantidade !== dados.totais.quantidade ||
@@ -95,7 +96,7 @@ function periodoPadrao() {
 const padrao = periodoPadrao()
 const de = ref(padrao.de)
 const ate = ref(padrao.ate)
-const contaId = ref(typeof route.query.conta_home === 'string' ? route.query.conta_home : '')
+const contaId = ref(props.contaHome)
 const tipo = ref('todos')
 const ordem = ref('data')
 const categoria = ref('')
@@ -115,7 +116,7 @@ async function carregarContas() {
   carregandoContas.value = true
   erroContas.value = ''
   try {
-    contas.value = await todasContas(auth.obterToken(), 'todas')
+    contas.value = await todasContas(await auth.obterToken(), 'todas')
   } catch (falha) {
     erroContas.value = mensagemErro(falha)
   } finally {
@@ -129,7 +130,6 @@ async function carregar() {
   extrato.value = null
   relatorio.value = null
   try {
-    const token = auth.obterToken()
     const filtros = new URLSearchParams(aplicados)
     filtros.set(
       'tipo',
@@ -140,11 +140,12 @@ async function carregar() {
     const filtrosResumo = new URLSearchParams(aplicados)
     filtrosResumo.delete('tipo')
     filtrosResumo.delete('ordem')
+    const dominio = natureza.value
+    const token = await auth.obterToken()
+    if (atual !== consulta) return
     const [dados, resumo] = await Promise.all([
       obterExtrato(filtros, token),
-      natureza.value === 'todos'
-        ? Promise.resolve(null)
-        : obterRelatorio(natureza.value, filtrosResumo, token),
+      dominio === 'todos' ? Promise.resolve(null) : obterRelatorio(dominio, filtrosResumo, token),
     ])
     if (atual === consulta) {
       extrato.value = dados
@@ -157,7 +158,7 @@ async function carregar() {
   }
 }
 function aplicar() {
-  if (exportando.value || carregando.value) return
+  if (exportando.value) return
   if (!de.value || !ate.value || de.value > ate.value) {
     erro.value = 'Informe uma data inicial igual ou anterior à data final.'
     return
@@ -170,6 +171,15 @@ function aplicar() {
   offset.value = 0
   void carregar()
 }
+function aplicarConta(id: string) {
+  contaId.value = id
+  if (id) aplicados.set('conta_id', id)
+  else aplicados.delete('conta_id')
+  offset.value = 0
+  void carregar()
+}
+watch(() => props.contaHome, aplicarConta)
+
 function limpar() {
   const periodo = periodoPadrao()
   de.value = periodo.de
@@ -211,12 +221,18 @@ onMounted(() => {
       </div>
       <label>Data inicial<input :disabled="exportando" v-model="de" type="date" required /></label>
       <label>Data final<input :disabled="exportando" v-model="ate" type="date" required /></label>
-      <label
-        >Conta<select
-          v-model="contaId"
+      <label>
+        <span id="relatorio-conta-label">Conta</span>
+        <select
+          aria-labelledby="relatorio-conta-label"
+          :value="contaId"
+          @change="aplicarConta(($event.target as HTMLSelectElement).value)"
           :disabled="exportando || carregandoContas || Boolean(erroContas)"
         >
           <option value="">Todas as contas ativas</option>
+          <option v-if="contaId && !contas.some((conta) => conta.id === contaId)" :value="contaId">
+            Conta selecionada
+          </option>
           <option v-for="conta in contas" :key="conta.id" :value="conta.id">
             {{ conta.nome }}{{ conta.deleted_at ? ' (excluída)' : '' }}
           </option>

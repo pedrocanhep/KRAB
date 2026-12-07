@@ -47,7 +47,7 @@ async function carregarContas() {
   carregando.value = true
   erroContas.value = ''
   try {
-    contas.value = await todasContas(auth.obterToken())
+    contas.value = await todasContas(await auth.obterToken())
     if (!contaId.value) {
       contaId.value = contas.value[0]?.id ?? ''
       if (!props.registro) original = valores()
@@ -87,7 +87,7 @@ async function salvar() {
       ? await editarRecorrencia(
           props.registro.id,
           { ...campos, data_fim: fim.value || null },
-          auth.obterToken(),
+          await auth.obterToken(),
         )
       : await criarRecorrencia(
           {
@@ -96,7 +96,7 @@ async function salvar() {
             data_inicio: inicio.value,
             ...(fim.value ? { data_fim: fim.value } : {}),
           },
-          auth.obterToken(),
+          await auth.obterToken(),
         )
     emit('salvo', resultado.ocorrencias_geradas)
   } catch (falha) {

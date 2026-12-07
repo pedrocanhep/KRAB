@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { AuthError } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { lerClaims, validarSessao } from '../auth.ts'
+import { gravarCookieSessao, origemDaSessao } from '../services/sessao.ts'
 import { criarLimitador } from '../limitador.ts'
 
 const verificarSchema = z
@@ -96,6 +97,9 @@ export async function totpRoutes(app: FastifyInstance) {
         .code(503)
         .send({ mensagem: 'Não foi possível confirmar a sessão. Entre novamente.' })
     }
+    // alteração Pedro: o TOTP só devolvia o Bearer. Na origem do KRAB, uma
+    // verificação bem-sucedida também habilita renovação via cookie HttpOnly.
+    if (origemDaSessao(req) && data.refresh_token) gravarCookieSessao(reply, data.refresh_token)
     return { access_token: data.access_token, expires_at: claims.exp }
   })
 }

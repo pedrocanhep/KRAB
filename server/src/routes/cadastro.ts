@@ -73,10 +73,9 @@ export async function cadastroRoutes(app: FastifyInstance) {
     })
 
     if (error) {
-      const resposta = traduzirErroCadastro(error)
-      if (resposta.status === 429 || resposta.status === 503) {
-        return reply.code(resposta.status).send(resposta.corpo)
-      }
+      // alteração Pedro: o limite de envio e erros do provedor podiam variar
+      // conforme o cadastro. O limite local por IP mantém o 429 público.
+      req.log.warn({ code: error.code, status: error.status }, 'falha ao reenviar confirmação')
     }
     return {
       mensagem:

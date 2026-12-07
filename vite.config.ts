@@ -4,10 +4,19 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
+const proxy = {
+  '^/api/': {
+    target: process.env.KRAB_API_PROXY_TARGET ?? 'http://localhost:3333',
+    rewrite: (caminho: string) => caminho.slice('/api'.length),
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue(), vueDevTools()],
+  preview: { proxy },
   server: {
+    proxy,
     fs: {
       deny: [
         '.env',

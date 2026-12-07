@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { pagarDespesa, type Despesa, type ResultadoDespesa } from '../../services/despesas'
-import { moeda } from '../../services/dashboard'
+import { confirmar } from '../feedback/confirmacao'
+import { dataFinanceira, moeda } from '../../services/dashboard'
 import { erroDataLancamento, limitesDataLancamento } from '../../services/datas-lancamento'
 import { mensagemErro } from '../../services/http'
 import { useAuthStore } from '../../stores/auth'
@@ -30,15 +31,17 @@ async function pagar() {
     return
   }
   if (
-    !window.confirm(
-      `Confirmar o pagamento integral de ${moeda(props.despesa.valor)} em ${data.value}?`,
-    )
+    !(await confirmar({
+      titulo: 'Confirmar pagamento?',
+      mensagem: `Registrar o pagamento integral de ${moeda(props.despesa.valor)} em ${dataFinanceira(data.value)}?`,
+      acao: 'Registrar pagamento',
+    }))
   )
     return
   enviando.value = true
   emit('ocupado', true)
   try {
-    const resultado = await pagarDespesa(props.despesa.id, auth.obterToken(), data.value)
+    const resultado = await pagarDespesa(props.despesa.id, await auth.obterToken(), data.value)
     emit('salvo', resultado)
   } catch (falha) {
     erro.value = mensagemErro(falha)
