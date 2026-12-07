@@ -11,8 +11,12 @@ import CampoMonetario from './CampoMonetario.vue'
 
 import { todasContas, type Conta } from '../../services/contas'
 
-const props = defineProps<{ tipo: 'receita' | 'despesa'; registro?: Receita | Despesa }>()
-const emit = defineEmits<{ salvo: []; ocupado: [valor: boolean] }>()
+const props = defineProps<{
+  tipo: 'receita' | 'despesa'
+  registro?: Receita | Despesa
+  contaInicial?: string
+}>()
+const emit = defineEmits<{ salvo: []; pronto: []; ocupado: [valor: boolean] }>()
 const auth = useAuthStore()
 const contas = ref<Conta[]>([])
 const contaId = ref(props.registro?.conta_id ?? '')
@@ -22,12 +26,17 @@ async function carregarContas() {
   carregandoContas.value = true
   erroContas.value = ''
   try {
-    contas.value = await todasContas(auth.obterToken(), 'todas')
-    if (!contaId.value) contaId.value = contas.value.find((c) => !c.deleted_at)?.id ?? ''
+    contas.value = await todasContas(await auth.obterToken(), 'todas')
+    if (!props.registro && !contaId.value) {
+      const ativa = contas.value.find((c) => c.id === props.contaInicial && !c.deleted_at)
+      contaId.value =
+        ativa?.id ?? (props.contaInicial ? '' : (contas.value.find((c) => !c.deleted_at)?.id ?? ''))
+    }
   } catch (falha) {
     erroContas.value = mensagemErro(falha)
   } finally {
     carregandoContas.value = false
+    emit('pronto')
   }
 }
 onMounted(carregarContas)
@@ -116,7 +125,7 @@ async function salvar(evento: SubmitEvent) {
     }
     if (contaOriginalExcluida.value && props.registro && Number(decimal) !== props.registro.valor)
       throw new Error('Restaure a conta antes de alterar o valor da receita.')
-    const token = auth.obterToken()
+    const token = await auth.obterToken()
     if (!contaId.value) throw new Error('Cadastre uma conta antes de registrar o lançamento.')
     const campos = {
       conta_id: contaId.value,
@@ -197,6 +206,7 @@ async function salvar(evento: SubmitEvent) {
     <fieldset :disabled="formularioBloqueado">
       <label
         >Conta<select v-model="contaId" required :disabled="bloquearConta">
+          <option value="" disabled>Selecione uma conta ativa</option>
           <option
             v-for="conta in contasDisponiveis"
             :key="conta.id"
@@ -210,6 +220,7 @@ async function salvar(evento: SubmitEvent) {
       <label
         >Descrição<input
           v-model="descricao"
+          data-foco-edicao
           required
           maxlength="100"
           autocomplete="off"

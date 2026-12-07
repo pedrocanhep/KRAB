@@ -6,11 +6,12 @@ process.env.SUPABASE_URL = 'http://supabase.teste'
 process.env.SUPABASE_ANON_KEY = 'chave-anon-de-teste'
 process.env.CORS_ORIGIN = 'http://localhost:5173'
 
-// alteração Pedro: o teste estava na suíte do frontend; exercita isoladamente o plugin inativo.
-const { senhaRoutes } = await import('../src/routes/senha.ts')
+// alteração Pedro: recuperação e alteração autenticada são plugins independentes.
+const { recuperacaoSenhaRoutes, senhaRoutes } = await import('../src/routes/senha.ts')
 const { default: Fastify } = await import('fastify')
 const { ZodError } = await import('zod')
 const app = Fastify()
+app.register(recuperacaoSenhaRoutes)
 app.register(senhaRoutes)
 app.setErrorHandler((error, _req, reply) => {
   if (error instanceof ZodError) return reply.code(422).send()
@@ -69,64 +70,91 @@ test('esqueci-senha: e-mail inválido = 422; limite por IP = 429 na 4ª tentativ
   assert.equal((await post('/auth/esqueci-senha', { email: 'a@b.com' }, {}, ip)).statusCode, 429)
 })
 
-test('redefinir-senha: sem token = 401', async () => {
-  const r = await post('/auth/redefinir-senha', {
-    password: 'novaSenha123',
-    confirmar_senha: 'novaSenha123',
-  })
-  assert.equal(r.statusCode, 401)
-  assert.equal(r.json().erro, 'link_invalido')
-})
+const recuperar = {
+  token_hash: 'codigo-de-uso-unico',
+  password: 'novaSenha123',
+  confirmar_senha: 'novaSenha123',
+}
 
-test('redefinir-senha: senhas diferentes ou curtas = 422 (sem chamar o Supabase)', async () => {
+test('redefinir-senha não aceita Bearer de login como prova de recuperação', async () => {
   chamadas.length = 0
   simular(200, {})
-  const h = { authorization: 'Bearer token-recuperacao' }
+  const r = await post(
+    '/auth/redefinir-senha',
+    {
+      password: recuperar.password,
+      confirmar_senha: recuperar.confirmar_senha,
+    },
+    { authorization: 'Bearer token-regular' },
+  )
+  assert.equal(r.statusCode, 422)
+  assert.equal(chamadas.length, 0)
+})
+
+test('redefinir-senha valida as senhas antes de consumir o link', async () => {
+  chamadas.length = 0
+  simular(200, {})
   assert.equal(
-    (await post('/auth/redefinir-senha', { password: 'novaSenha123', confirmar_senha: 'outra' }, h))
-      .statusCode,
+    (await post('/auth/redefinir-senha', { ...recuperar, confirmar_senha: 'outra' })).statusCode,
     422,
   )
   assert.equal(
-    (await post('/auth/redefinir-senha', { password: 'curta', confirmar_senha: 'curta' }, h))
-      .statusCode,
+    (
+      await post('/auth/redefinir-senha', {
+        ...recuperar,
+        password: 'curta',
+        confirmar_senha: 'curta',
+      })
+    ).statusCode,
     422,
   )
   assert.equal(chamadas.length, 0)
 })
 
-test('redefinir-senha: sucesso chama PUT /auth/v1/user com o token do link', async () => {
-  chamadas.length = 0
-  simular(200, { id: 'u1' })
-  const r = await post(
-    '/auth/redefinir-senha',
-    { password: 'novaSenha123', confirmar_senha: 'novaSenha123' },
-    { authorization: 'Bearer token-recuperacao' },
-  )
+test('redefinir-senha troca apenas a senha após verify recovery e encerra a sessão temporária', async (t) => {
+  const caminhos: string[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string | URL, init?: RequestInit) => {
+    const { pathname } = new URL(input)
+    caminhos.push(pathname)
+    if (pathname.endsWith('/verify')) {
+      const dados = JSON.parse(String(init?.body))
+      assert.equal(dados.type, 'recovery')
+      assert.equal(dados.token_hash, recuperar.token_hash)
+      return Response.json({
+        access_token: 'token-recuperacao',
+        refresh_token: 'token-descartavel',
+        expires_in: 3600,
+        token_type: 'bearer',
+        user: { id: 'u1' },
+      })
+    }
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer token-recuperacao')
+    if (pathname.endsWith('/user') && init?.method === 'PUT') {
+      assert.deepEqual(JSON.parse(String(init.body)), { password: recuperar.password })
+      return Response.json({ id: 'u1' })
+    }
+    if (pathname.endsWith('/user')) return Response.json({ id: 'u1', factors: [] })
+    return new Response(null, { status: 204 })
+  })
+  const r = await post('/auth/redefinir-senha', recuperar)
   assert.equal(r.statusCode, 200)
-  assert.equal(chamadas.length, 1)
-  assert.equal(chamadas[0]?.metodo, 'PUT')
-  assert.match(chamadas[0]?.url ?? '', /\/auth\/v1\/user$/)
-  assert.equal(chamadas[0]?.auth, 'Bearer token-recuperacao')
-  assert.deepEqual(chamadas[0]?.corpo, { password: 'novaSenha123' })
+  assert.deepEqual(caminhos, [
+    '/auth/v1/verify',
+    '/auth/v1/user',
+    '/auth/v1/user',
+    '/auth/v1/logout',
+  ])
+  assert.equal(r.headers['set-cookie'], undefined)
+  assert.deepEqual(Object.keys(r.json()), ['mensagem'])
 })
 
-test('redefinir-senha: erros do Supabase viram respostas em português', async () => {
-  const h = { authorization: 'Bearer token-recuperacao' }
-  const corpo = { password: 'novaSenha123', confirmar_senha: 'novaSenha123' }
-
-  simular(422, { error_code: 'same_password', msg: 'x' })
-  const igual = await post('/auth/redefinir-senha', corpo, h)
-  assert.equal(igual.statusCode, 422)
-  assert.equal(igual.json().erro, 'senha_igual')
-
-  simular(401, { msg: 'invalid JWT' })
-  const expirado = await post('/auth/redefinir-senha', corpo, h)
-  assert.equal(expirado.statusCode, 401)
-  assert.equal(expirado.json().erro, 'link_invalido')
-
-  simular(500, {})
-  assert.equal((await post('/auth/redefinir-senha', corpo, h)).statusCode, 503)
+test('redefinir-senha não atualiza usuário com link expirado ou consumido', async () => {
+  chamadas.length = 0
+  simular(403, { error_code: 'otp_expired', msg: 'expired', code: 403 })
+  const r = await post('/auth/redefinir-senha', recuperar)
+  assert.equal(r.statusCode, 401)
+  assert.equal(r.json().erro, 'link_invalido')
+  assert.equal(chamadas.length, 1)
 })
 
 test('alterar-senha: sem token = 401', async () => {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import ModalConfirmacao from './components/feedback/ModalConfirmacao.vue'
+import { concluirConfirmacao } from './components/feedback/confirmacao'
 import NotificacoesFlutuantes from './components/feedback/NotificacoesFlutuantes.vue'
 import { useAuthStore } from './stores/auth'
 import { useNotificacoesStore } from './stores/notificacoes'
@@ -22,6 +24,10 @@ watch(
     }
   },
 )
+watch(
+  () => route.fullPath,
+  () => concluirConfirmacao(false),
+)
 let avisoSessao: number | undefined
 watch(sessaoAusente, (ausente) => {
   if (avisoSessao !== undefined) {
@@ -40,6 +46,9 @@ watch(sessaoAusente, (ausente) => {
 })
 </script>
 <template>
-  <RouterView />
+  <RouterView v-slot="{ Component }">
+    <component :is="Component" :key="route.meta.recuperacao ? route.path : undefined" />
+  </RouterView>
+  <ModalConfirmacao />
   <NotificacoesFlutuantes v-if="preferencias.visualizacao.notificacoes" />
 </template>

@@ -60,13 +60,13 @@ async function salvar() {
       await editarConta(
         props.registro.id,
         { nome: nome.value.trim(), tipo: tipo.value, ...bancarios },
-        auth.obterToken(),
+        await auth.obterToken(),
       )
       sucesso.value = 'Conta atualizada com sucesso.'
     } else {
       await criarConta(
         { nome: nome.value.trim(), tipo: tipo.value, saldo_inicial: decimal, ...bancarios },
-        auth.obterToken(),
+        await auth.obterToken(),
       )
       sucesso.value = 'Conta cadastrada com sucesso.'
       nome.value = ''
@@ -91,6 +91,7 @@ async function salvar() {
       <label
         >Nome da conta<input
           v-model="nome"
+          data-foco-edicao
           required
           maxlength="50"
           placeholder="Ex.: conta principal"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthLayout from '../components/auth/AuthLayout.vue'
 import CampoSenha from '../components/auth/CampoSenha.vue'
 import {
@@ -85,6 +85,7 @@ const erros = reactive({ email: '', senha: '' })
 const formulario = ref<HTMLFormElement>()
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const notificacoes = useNotificacoesStore()
 let erroId: number | undefined
 let controlador: AbortController | undefined
@@ -180,9 +181,8 @@ onBeforeUnmount(() => {
             <details class="auth-manual-totp">
               <summary>Não consegue escanear o QR Code?</summary>
               <p class="auth-totp-instructions">
-                No autenticador, adicione uma conta manualmente.
-                Use o nome KRAB, a chave abaixo e selecione a opção
-                baseada em tempo (TOTP).
+                No autenticador, adicione uma conta manualmente. Use o nome KRAB, a chave abaixo e
+                selecione a opção baseada em tempo (TOTP).
               </p>
               <label for="totp-secret">Chave de configuração</label>
               <input
@@ -194,17 +194,11 @@ onBeforeUnmount(() => {
                 spellcheck="false"
                 @focus="($event.target as HTMLInputElement).select()"
               />
-              <button
-                class="auth-secondary"
-                type="button"
-                @click="copiarChaveTotp"
-              >
+              <button class="auth-secondary" type="button" @click="copiarChaveTotp">
                 Copiar chave
               </button>
               <p role="status">{{ mensagemCopia }}</p>
-              <p class="auth-totp-instructions">
-                Não compartilhe esta chave com ninguém.
-              </p>
+              <p class="auth-totp-instructions">Não compartilhe esta chave com ninguém.</p>
             </details>
           </div>
           <div v-if="preparo.fatores.length > 1" class="auth-field">
@@ -296,10 +290,22 @@ onBeforeUnmount(() => {
         </button>
       </fieldset>
     </form>
+    <p
+      v-if="!sessaoInicial && route.query.senha === 'alterada'"
+      class="auth-resend-note"
+      role="status"
+    >
+      Senha alterada. Entre com a nova senha.
+    </p>
+    <p
+      v-if="!sessaoInicial && route.query.sessao === 'indisponivel'"
+      class="auth-field-error"
+      role="status"
+    >
+      Não foi possível restaurar a sessão. Tente atualizar a página ou entrar novamente.
+    </p>
     <div v-if="!sessaoInicial" class="auth-link-row">
-      <RouterLink class="auth-link" to="/cadastro?confirmacao=1"
-        >Não recebeu o e-mail de confirmação?</RouterLink
-      >
+      <RouterLink class="auth-link" to="/esqueci-senha">Esqueci minha senha</RouterLink>
     </div>
     <template v-if="!sessaoInicial" #footer>
       <p>

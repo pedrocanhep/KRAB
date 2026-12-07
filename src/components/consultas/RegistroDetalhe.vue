@@ -27,7 +27,7 @@ async function carregar() {
   erro.value = ''
   detalhe.value = null
   try {
-    const token = auth.obterToken()
+    const token = await auth.obterToken()
     const dados =
       props.dominio === 'conta'
         ? await obterConta(props.id, token)

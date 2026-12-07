@@ -15,7 +15,7 @@ async function carregar() {
   carregando.value = true
   erro.value = ''
   try {
-    itens.value = (await obterAtividades(auth.obterToken())).itens
+    itens.value = (await obterAtividades(await auth.obterToken())).itens
   } catch (falha) {
     itens.value = []
     erro.value = mensagemErro(falha)

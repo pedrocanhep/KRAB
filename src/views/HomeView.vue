@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import logo from '../../midia/logo-krab-png.png'
 import logoClara from '../../midia/logo-completa-cor-principal.png'
 import { vTooltipInteracao } from '../components/dashboard/tooltip-interacao'
+import { confirmar } from '../components/feedback/confirmacao'
 import Icon from '../components/dashboard/DashboardIcon.vue'
 import RecentActivities from '../components/dashboard/RecentActivities.vue'
 import SideDrawer from '../components/dashboard/SideDrawer.vue'
@@ -44,15 +45,18 @@ const contaSelecionada = computed(() => contas.value.find((conta) => conta.id ==
 const contextoQuery = computed<Record<string, string>>(() =>
   contaId.value ? { conta_home: contaId.value } : ({} as Record<string, string>),
 )
+let leituraContas = 0
 async function carregarContas() {
+  const leitura = ++leituraContas
   carregandoContas.value = true
   erroContas.value = ''
   try {
-    contas.value = await todasContas(auth.obterToken())
+    const resultado = await todasContas(await auth.obterToken())
+    if (leitura === leituraContas) contas.value = resultado
   } catch (falha) {
-    erroContas.value = mensagemErro(falha)
+    if (leitura === leituraContas) erroContas.value = mensagemErro(falha)
   } finally {
-    carregandoContas.value = false
+    if (leitura === leituraContas) carregandoContas.value = false
   }
 }
 function selecionarConta(event: Event) {
@@ -67,7 +71,7 @@ let leituraNome = 0
 async function carregarNome() {
   const leitura = ++leituraNome
   try {
-    const perfil = await obterPerfil(auth.obterToken())
+    const perfil = await obterPerfil(await auth.obterToken())
     if (leitura === leituraNome) nomeUsuario.value = perfil.nome ?? ''
   } catch {
     if (leitura === leituraNome) nomeUsuario.value = ''
@@ -78,12 +82,20 @@ function atualizarNome(nome: string) {
   nomeUsuario.value = nome
 }
 const salvandoPerfil = ref(false)
+const erroLogout = ref('')
+watch(perfilAberto, (aberto) => {
+  if (aberto) erroLogout.value = ''
+})
 const formularioPerfil = ref<{ alterado: boolean } | null>(null)
-function fecharPerfil() {
+async function fecharPerfil() {
   if (salvandoPerfil.value) return
   if (
     formularioPerfil.value?.alterado &&
-    !window.confirm('Descartar as alterações do perfil e fechar?')
+    !(await confirmar({
+      titulo: 'Descartar alterações?',
+      mensagem: 'Os dados alterados no perfil serão perdidos.',
+      acao: 'Descartar',
+    }))
   )
     return
   perfilAberto.value = false
@@ -156,11 +168,12 @@ const erroResumo = ref('')
 let leituraResumo = 0
 async function carregarResumo() {
   const leitura = ++leituraResumo
+  const filtro = contaId.value
   resumo.value = null
   carregandoResumo.value = true
   erroResumo.value = ''
   try {
-    const dados = await obterDashboard(auth.obterToken(), contaId.value)
+    const dados = await obterDashboard(await auth.obterToken(), filtro)
     if (leitura === leituraResumo) resumo.value = dados
   } catch (falha) {
     if (leitura !== leituraResumo) return
@@ -187,10 +200,27 @@ function exibirTotal(campo: 'saldo' | 'entradas' | 'saidas'): string {
         : resumo.value.saidas_30d.total,
   )
 }
-function sair() {
-  perfilAberto.value = false
-  auth.invalidarToken()
-  void router.push('/login')
+async function sair() {
+  if (salvandoPerfil.value) return
+  if (
+    !(await confirmar({
+      titulo: 'Sair da conta?',
+      mensagem: 'Você tem certeza de que deseja sair da sua conta?',
+      acao: 'Sair da conta',
+    }))
+  )
+    return
+  erroLogout.value = ''
+  salvandoPerfil.value = true
+  try {
+    await auth.sair()
+    perfilAberto.value = false
+    await router.replace('/login')
+  } catch (falha) {
+    erroLogout.value = mensagemErro(falha)
+  } finally {
+    salvandoPerfil.value = false
+  }
 }
 function aposSalvarLancamento() {
   versaoMovimentos.value++
@@ -210,9 +240,16 @@ function aposSalvarLancamento() {
 }
 // Fechar não muda a rota. Impedimos fechamento durante o POST e confirmamos
 // descarte quando existem campos preenchidos; erros preservam o formulário.
-function fecharDrawer() {
+async function fecharDrawer() {
   if (ocupado.value) return
-  if (formulario.value?.alterado && !window.confirm('Descartar os dados preenchidos e fechar?'))
+  if (
+    formulario.value?.alterado &&
+    !(await confirmar({
+      titulo: 'Descartar dados?',
+      mensagem: 'Os dados preenchidos serão perdidos.',
+      acao: 'Descartar',
+    }))
+  )
     return
   void router.replace({ query: contextoQuery.value })
 }
@@ -321,9 +358,15 @@ onMounted(() => {
         </section>
         <div class="home-context-row">
           <nav class="report-navigation home-navigation" aria-label="Consultas da Home">
-            <RouterLink to="/receitas"><Icon name="entrada" />Receitas</RouterLink>
-            <RouterLink to="/despesas"><Icon name="saida" />Despesas</RouterLink>
-            <RouterLink to="/contas"><Icon name="banco" />Contas e caixas</RouterLink>
+            <RouterLink :to="{ path: '/receitas', query: contextoQuery }"
+              ><Icon name="entrada" />Receitas</RouterLink
+            >
+            <RouterLink :to="{ path: '/despesas', query: contextoQuery }"
+              ><Icon name="saida" />Despesas</RouterLink
+            >
+            <RouterLink :to="{ path: '/contas', query: contextoQuery }"
+              ><Icon name="banco" />Contas e caixas</RouterLink
+            >
           </nav>
           <div class="home-account-selector">
             <label for="home-account">Selecione a conta/caixa</label>
@@ -447,8 +490,8 @@ onMounted(() => {
                 }}</small>
               </div>
             </div>
-            <RouterLink to="/despesas" class="home-section-link"
-              >Consultar todas as despesas <span aria-hidden="true">→</span></RouterLink
+            <RouterLink :to="{ path: '/despesas', query: contextoQuery }" class="home-section-link"
+              >Consultar despesas <span aria-hidden="true">→</span></RouterLink
             >
           </section>
           <section v-if="preferencias.visualizacao.resumo" class="panel quick-summary">
@@ -495,9 +538,17 @@ onMounted(() => {
                   }}
                 </dd>
               </div>
-              <div v-if="resumo?.a_pagar">
+              <div>
                 <dt>Despesas a pagar</dt>
-                <dd class="negative">{{ moeda(resumo.a_pagar.total) }}</dd>
+                <dd class="negative">
+                  {{
+                    carregandoResumo
+                      ? 'Carregando…'
+                      : resumo
+                        ? moeda(resumo.a_pagar.total)
+                        : 'Indisponível'
+                  }}
+                </dd>
               </div>
               <div>
                 <dt>Próximo vencimento</dt>
@@ -623,14 +674,16 @@ onMounted(() => {
           </div>
         </section>
       </template>
-      <PerfilForm
-        v-else-if="perfilAberto"
-        ref="formularioPerfil"
-        @ocupado="salvandoPerfil = $event"
-        @salvo="atualizarNome"
-        @sair="sair"
-      />
-      <RelatoriosView v-else-if="tituloRelatorio" :key="route.path" />
+      <template v-else-if="perfilAberto">
+        <p v-if="erroLogout" class="form-error" role="alert">{{ erroLogout }}</p>
+        <PerfilForm
+          ref="formularioPerfil"
+          @ocupado="salvandoPerfil = $event"
+          @salvo="atualizarNome"
+          @sair="sair"
+        />
+      </template>
+      <RelatoriosView v-else-if="tituloRelatorio" :key="route.path" :conta-home="contaId" />
       <ContaForm
         v-else-if="cadastro === 'banco'"
         ref="formulario"
@@ -642,6 +695,7 @@ onMounted(() => {
         :key="cadastro"
         ref="formulario"
         :tipo="cadastro"
+        :conta-inicial="contaId"
         @ocupado="ocupado = $event"
         @salvo="aposSalvarLancamento"
       />

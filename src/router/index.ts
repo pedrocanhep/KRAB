@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import LoginView from '../views/LoginView.vue'
+import RecuperacaoSenhaView from '../views/RecuperacaoSenhaView.vue'
 import CadastroView from '../views/CadastroView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 import AtividadesView from '../views/AtividadesView.vue'
@@ -11,6 +12,16 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
 
   routes: [
+    {
+      path: '/esqueci-senha',
+      component: RecuperacaoSenhaView,
+      meta: { publica: true, recuperacao: true, titulo: 'Esqueci minha senha' },
+    },
+    {
+      path: '/redefinir-senha',
+      component: RecuperacaoSenhaView,
+      meta: { publica: true, recuperacao: true, titulo: 'Redefinir senha' },
+    },
     { path: '/cadastro', component: CadastroView, meta: { publica: true } },
     { path: '/atividades', component: AtividadesView },
     { path: '/receitas', component: CadastrosView },
@@ -38,22 +49,34 @@ const router = createRouter({
   ],
 })
 
+let voltarAoLoginPorFalha = false
+
 // Executado após instalar o Pinia. A proteção local melhora a navegação;
 // as rotas do backend ainda validam cada requisição independentemente.
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  if (voltarAoLoginPorFalha && to.name === 'login' && to.query.sessao === 'indisponivel') {
+    voltarAoLoginPorFalha = false
+    return
+  }
+  voltarAoLoginPorFalha = false
   // A confirmação de e-mail pode voltar com um token no fragmento. O login continua manual.
   if (to.path === '/login' && to.hash) {
     return { path: to.path, query: to.query, replace: true }
   }
-  const publica = to.path === '/login' || to.path === '/cadastro'
+  if (to.name === 'nao-encontrada' || to.meta.recuperacao) return
+  if (to.name === 'login' && to.query.senha === 'alterada') return
+  const publica = to.meta.publica
+  const auth = useAuthStore()
   let autenticado = false
   try {
-    useAuthStore().obterToken()
-    autenticado = true
+    await auth.restaurar()
+    autenticado = Boolean(auth.accessToken)
   } catch {
-    /* A store invalida tokens vencidos. */
+    if (!publica) {
+      voltarAoLoginPorFalha = true
+      return { name: 'login', query: { sessao: 'indisponivel' } }
+    }
   }
-  if (to.name === 'nao-encontrada') return
   if (publica) return autenticado ? '/' : undefined
   if (!autenticado) return '/login'
   // Relatório e cadastro são modos exclusivos, inclusive para URLs digitadas à mão.
@@ -66,15 +89,17 @@ router.beforeEach((to) => {
 
 router.afterEach((to) => {
   const titulo =
-    to.name === 'nao-encontrada'
-      ? 'Página não encontrada'
-      : to.path === '/login'
-        ? 'Entrar'
-        : to.path === '/cadastro'
-          ? to.query.confirmacao === '1'
-            ? 'Confirmar e-mail'
-            : 'Criar conta'
-          : ''
+    typeof to.meta.titulo === 'string'
+      ? to.meta.titulo
+      : to.name === 'nao-encontrada'
+        ? 'Página não encontrada'
+        : to.path === '/login'
+          ? 'Entrar'
+          : to.path === '/cadastro'
+            ? to.query.confirmacao === '1'
+              ? 'Confirmar e-mail'
+              : 'Criar conta'
+            : ''
   document.title = titulo ? `${titulo} | KRAB` : 'KRAB'
 })
 

@@ -31,7 +31,7 @@ async function carregarConta() {
     const resultado = await obterRelatorio(
       'receitas',
       new URLSearchParams({ ...periodo.value, conta_id: contaId.value }),
-      auth.obterToken(),
+      await auth.obterToken(),
     )
     if (atual === selecao) porConta.value = resultado
   } catch (falha) {
@@ -54,8 +54,8 @@ async function carregar() {
   periodo.value = { de: inicio.toISOString().slice(0, 10), ate }
   try {
     const [lista, total] = await Promise.all([
-      todasContas(auth.obterToken()),
-      obterRelatorio('receitas', new URLSearchParams(periodo.value), auth.obterToken()),
+      todasContas(await auth.obterToken()),
+      obterRelatorio('receitas', new URLSearchParams(periodo.value), await auth.obterToken()),
     ])
     if (atual !== leitura) return
     contas.value = lista

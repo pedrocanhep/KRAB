@@ -86,9 +86,11 @@ test('limite de login, CORS, rotas desativadas e ausência de arquivos estático
   ]) {
     assert.equal((await app.inject(url)).statusCode, 404)
   }
-  for (const rota of ['esqueci-senha', 'redefinir-senha', 'alterar-senha']) {
-    assert.equal((await app.inject({ method: 'POST', url: `/auth/${rota}` })).statusCode, 404)
+  // alteração Pedro: recuperação está pública e valida o payload. Alteração autenticada continua fora do escopo.
+  for (const rota of ['esqueci-senha', 'redefinir-senha']) {
+    assert.equal((await app.inject({ method: 'POST', url: `/auth/${rota}` })).statusCode, 422)
   }
+  assert.equal((await app.inject({ method: 'POST', url: '/auth/alterar-senha' })).statusCode, 404)
 
   for (let i = 0; i <= 10; i++) {
     const resposta = await app.inject({
